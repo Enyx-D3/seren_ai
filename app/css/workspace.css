@@ -100,7 +100,7 @@
 .rail-btn:hover,.rail-btn[aria-expanded="true"],.rail-btn:focus-visible{background:var(--premium-active);color:var(--premium-accent)}
 .rail-divider{width:26px;border-top:1px solid var(--premium-border);margin:2px 0}
 .rail-spacer{flex:1}
-.app .sidebar{position:absolute;inset:var(--premium-head-height) auto var(--premium-foot-height) 0;width:min(86vw,320px);z-index:55;transform:translateX(-105%);visibility:hidden;margin-left:0;background:var(--premium-header);box-shadow:var(--shadow);padding-block:0;transition:transform .2s ease,visibility .2s}
+.app .sidebar{position:absolute;inset:var(--premium-head-height) auto var(--premium-foot-height) 0;width:min(86vw,320px);z-index:55;transform:translateX(-105%);visibility:hidden;margin-left:0;background:var(--premium-header);box-shadow:var(--shadow);padding-block:0;transition:transform .2s ease}
 .app.nav-open .sidebar{transform:none;visibility:visible}
 .app.nav-collapsed .sidebar{margin-left:0}
 .app .scrim{display:block;position:absolute;inset:var(--premium-head-height) 0 var(--premium-foot-height);background:var(--scrim);z-index:54;opacity:0;pointer-events:none;transition:opacity .2s}
@@ -181,3 +181,7 @@
   .main .dock{padding:6px 12px 8px}
 }
 @media(max-width:500px){.live-workspace{padding:14px;gap:8px}.ws-controls .ws-btn{padding:8px 9px}.ws-research-overview{padding:12px}.premium-footer{font-size:10px}.main .chip{padding-inline:8px;font-size:12px}}
+
+/* WS-CP002.9: keyboard focus must be available on the first open frame. */
+.app.nav-open .sidebar{visibility:visible;pointer-events:auto}
+.app:not(.nav-open) .sidebar{visibility:hidden;pointer-events:none}

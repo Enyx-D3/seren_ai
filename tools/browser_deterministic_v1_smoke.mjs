@@ -48,7 +48,12 @@ try {
   await page.locator('#collapseBtn').click();
   await page.locator('#sidebar').waitFor({state:'hidden'});
   await page.locator('#railSearch').click();
+  await page.locator('#sidebar').waitFor({state:'visible'});
+  await page.waitForFunction(()=>document.activeElement===document.getElementById('searchInput'),null,{timeout:5000});
   assert.equal(await page.locator('#searchInput').evaluate(n=>n===document.activeElement),true);
+  await page.keyboard.type('focus probe');
+  assert.equal(await page.locator('#searchInput').inputValue(),'focus probe');
+  await page.locator('#searchInput').fill('');
   await page.keyboard.press('Escape');
   await page.locator('#sidebar').waitFor({state:'hidden'});
   await page.locator('#prompt').fill(source);
@@ -156,6 +161,12 @@ try {
   await page.locator('#liveWorkspace').getByRole('button',{name:'Close',exact:true}).click();
   console.log('WS-CP003.1 responsive controls: PASS (6 mobile widths, 3 desktop widths, real clicks, focus and split bounds)');
   console.log('browser deterministic V1 smoke: PASS (summary, report, research honesty, import, no model requests, persisted history)');
+} catch(error) {
+  if(receiptDir) {
+    try { await snapshot('failure-state'); } catch {}
+    await writeFile(join(receiptDir,'failure.txt'),String(error.stack||error)).catch(()=>{});
+  }
+  throw error;
 } finally {
   await browser.close();
 }

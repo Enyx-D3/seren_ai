@@ -831,7 +831,13 @@ async function boot() {
   $('closeNavBtn').onclick = $('scrim').onclick = closeDrawer;
   $('railNew').onclick = () => $('newBtn').click();
   $('railHistory').onclick = () => $('app').classList.contains('nav-open') ? closeDrawer() : openDrawer();
-  $('railSearch').onclick = () => { openDrawer(); $('searchInput').focus(); };
+  $('railSearch').onclick = () => {
+    openDrawer();
+    // Resolve the newly visible drawer before transferring keyboard focus.
+    requestAnimationFrame(() => {
+      if ($('app').classList.contains('nav-open')) $('searchInput').focus({ preventScroll: true });
+    });
+  };
   $('railSettings').onclick = () => $('settingsBtnTop').click();
   $('railSources').onclick = () => workspace.openView('sources');
   $('railWeb').onclick = () => workspace.openView('web');
