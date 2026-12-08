@@ -107,7 +107,8 @@ function placeOrb(animate = true) {
 function visibleOutput(modelId, raw) {
   return raw;
 }
-function closeDrawer() { $('app').classList.remove('nav-open'); }
+function closeDrawer() { $('app').classList.remove('nav-open'); $('railHistory').setAttribute('aria-expanded','false'); }
+function openDrawer() { $('app').classList.add('nav-open'); $('railHistory').setAttribute('aria-expanded','true'); }
 
 function renderModels() {
   $('modelRows').replaceChildren(); $('modelMenu').replaceChildren();
@@ -826,11 +827,19 @@ async function boot() {
   $('shareBtn').onclick = async () => { if (!state.conversation) return toast('No conversation to copy');
     const text = state.messages.map(m => `${m.role}: ${m.content}`).join('\n\n'); await navigator.clipboard.writeText(text); toast('Conversation copied'); };
   for (const b of document.querySelectorAll('[data-theme-set]')) b.onclick = () => { state.theme = b.dataset.themeSet; localStorage.setItem('seren-theme', state.theme); applyTheme(); };
-  $('openNavBtn').onclick = () => $('app').classList.add('nav-open');
+  $('openNavBtn').onclick = openDrawer;
   $('closeNavBtn').onclick = $('scrim').onclick = closeDrawer;
+  $('railNew').onclick = () => $('newBtn').click();
+  $('railHistory').onclick = () => $('app').classList.contains('nav-open') ? closeDrawer() : openDrawer();
+  $('railSearch').onclick = () => { openDrawer(); $('searchInput').focus(); };
+  $('railSettings').onclick = () => $('settingsBtnTop').click();
+  $('railSources').onclick = () => workspace.openView('sources');
+  $('railWeb').onclick = () => workspace.openView('web');
+  $('railOutput').onclick = () => workspace.openView('output');
+  document.addEventListener('keydown', e => { if(e.key==='Escape' && $('app').classList.contains('nav-open')) { closeDrawer(); if(matchMedia('(min-width:900px)').matches) $('railHistory').focus(); else $('openNavBtn').focus(); } });
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') void exactSpiral.flush().catch(() => {}); });
-  $('collapseBtn').onclick = () => { $('app').classList.add('nav-collapsed'); $('expandBtn').hidden = false; };
-  $('expandBtn').onclick = () => { $('app').classList.remove('nav-collapsed'); $('expandBtn').hidden = true; };
+  $('collapseBtn').onclick = () => { closeDrawer(); $('railHistory').focus(); };
+  $('expandBtn').onclick = openDrawer;
   if ('serviceWorker' in navigator) navigator.serviceWorker.register(new URL('../sw.js', import.meta.url)).catch(e => status('Offline shell unavailable: ' + e.message));
   if (!DETERMINISTIC_V1 && location.protocol === 'file:') updateModelLoadStatus('Open this app through localhost or the public HTTPS URL to prepare models');
   else if (!DETERMINISTIC_V1 && !state.available.has('falcon_instruct') && localStorage.getItem('seren-auto-provision-suppressed') !== '1') void prepareAllHostedModels();

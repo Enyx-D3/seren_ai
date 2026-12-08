@@ -40,7 +40,17 @@ try {
   await page.locator('#modelLoadStatus').getByText('Deterministic V1 · no AI model required').waitFor();
   assert.equal(await page.locator('#modelName').innerText(), 'Perfect Summaries');
   assert.equal(await page.locator('#liveWorkspace').isHidden(),true,'initial workspace closed');
-  await snapshot('01-original-dark-shell');
+  await snapshot('01-premium-dark-shell');
+  assert.equal(await page.locator('#navRail').isVisible(),true);
+  assert.equal(await page.locator('#sidebar').isVisible(),false);
+  await page.locator('#railHistory').click();
+  await page.locator('#sidebar').waitFor({state:'visible'});
+  await page.locator('#collapseBtn').click();
+  await page.locator('#sidebar').waitFor({state:'hidden'});
+  await page.locator('#railSearch').click();
+  assert.equal(await page.locator('#searchInput').evaluate(n=>n===document.activeElement),true);
+  await page.keyboard.press('Escape');
+  await page.locator('#sidebar').waitFor({state:'hidden'});
   await page.locator('#prompt').fill(source);
   await page.locator('#sendBtn').click();
   await page.locator('article.msg-ai .prose').last().getByText('Source-grounded summary', { exact: false }).waitFor();
@@ -75,6 +85,9 @@ try {
   // A real research result must reach the workspace, not merely the chat.
   await page.locator('#liveWorkspace').waitFor({state:'visible'});
   assert.match(await page.locator('#liveWorkspace').innerText(), /Economic release/);
+  await page.locator('#liveWorkspace .ws-geometry').waitFor({state:'visible'});
+  assert.match(await page.locator('#liveWorkspace .ws-overview-rows').innerText(),/Not independently verified/);
+  assert.equal(await page.locator('#liveWorkspace').getByRole('button',{name:'Data',exact:true}).isDisabled(),true);
   await snapshot('03-dark-research-sources');
   await page.locator('#liveWorkspace').getByRole('button',{name:'Preview source'}).click();
   assert.match(await page.locator('#liveWorkspace').innerText(), /NOT A LIVE EMBED/);
@@ -93,7 +106,7 @@ try {
   assert.match(await page.locator('#liveWorkspace').innerText(), /Economic release/);
   await page.locator('#liveWorkspace').getByRole('checkbox',{name:'Auto-open'}).uncheck();
   await page.locator('#liveWorkspace').getByRole('button',{name:'Close',exact:true}).click();
-  await page.locator('#newBtn').click();
+  await page.locator('#railNew').click();
   await page.locator('#workspaceToggle').click();
   assert.doesNotMatch(await page.locator('#liveWorkspace').innerText(), /Economic release/);
   await page.locator('#liveWorkspace').getByRole('button',{name:'Close',exact:true}).click();
@@ -106,10 +119,11 @@ try {
   // Real pointer clicks: no force, no disabled actionability checks.
   for(const width of [320,360,390,430,768,899]){
     await page.setViewportSize({width,height:844});
-    const controls=await page.locator('.topbar button:visible').evaluateAll(nodes=>nodes.filter(n=>n.id!=='expandBtn').map(n=>({id:n.id,x:n.getBoundingClientRect().left,right:n.getBoundingClientRect().right})));
+    const controls=await page.locator('.topbar button:visible, #workspaceToggle').evaluateAll(nodes=>nodes.filter(n=>n.id!=='expandBtn').map(n=>({id:n.id,x:n.getBoundingClientRect().left,right:n.getBoundingClientRect().right})));
     for(const c of controls)assert.ok(c.x>=-1&&c.right<=width+1,'header control outside viewport: '+c.id+' at '+width);
     const model=controls.find(c=>c.id==='modelBtn'),ws=controls.find(c=>c.id==='workspaceToggle');
-    assert.ok(model.right<=ws.x+1,'model overlaps workspace at '+width);
+    const overlap=await page.evaluate(()=>{const a=document.getElementById('modelBtn').getBoundingClientRect(),b=document.getElementById('workspaceToggle').getBoundingClientRect();return a.left<b.right&&a.right>b.left&&a.top<b.bottom&&a.bottom>b.top});
+    assert.equal(overlap,false,'model overlaps workspace at '+width);
     await page.locator('#workspaceToggle').click();
     await page.locator('#liveWorkspace').waitFor({state:'visible'});
     assert.equal(await page.locator('#liveWorkspace').getAttribute('aria-modal'),'true');
@@ -133,7 +147,9 @@ try {
     await page.locator('#liveWorkspace').getByRole('button',{name:'Close',exact:true}).click();
   }
   await page.setViewportSize({width:1280,height:820});
+  await page.locator('#railHistory').click();
   await page.locator('[data-theme-set="light"]').click();
+  await page.locator('#collapseBtn').click();
   assert.equal(await page.locator('html').getAttribute('data-theme'),'light');
   await page.locator('#workspaceToggle').click();
   await snapshot('05-light-document-split');

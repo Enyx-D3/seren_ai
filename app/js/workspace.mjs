@@ -25,8 +25,8 @@ export function createWorkspace(doc) {
   const read=(key,fallback)=>{try{return win.localStorage.getItem(key)??fallback}catch{return fallback}};
   const write=(key,value)=>{try{win.localStorage.setItem(key,value)}catch{}};
   auto=read('seren-workspace-auto','on')!=='off';
-  const initialWidth=Number(read('seren-workspace-width','42'));
-  panel.dataset.width=String(Number.isFinite(initialWidth)?Math.min(58,Math.max(34,initialWidth)):42);
+  const initialWidth=Number(read('seren-workspace-width','48'));
+  panel.dataset.width=String(Number.isFinite(initialWidth)?Math.min(58,Math.max(34,initialWidth)):48);
   panel.style.setProperty('--ws-width',panel.dataset.width+'vw');
   const el=(tag,text,cls)=>{const n=doc.createElement(tag);if(text!=null)n.textContent=text;if(cls)n.className=cls;return n;};
   const button=(text,action,key)=>{const n=el('button',text,'ws-btn');n.type='button';if(key)n.dataset.wsKey=key;n.addEventListener('click',action);return n;};
@@ -36,11 +36,13 @@ export function createWorkspace(doc) {
     const overlay=!panel.hidden&&isOverlay();
     panel.setAttribute('role',overlay?'dialog':'complementary');
     if(overlay)panel.setAttribute('aria-modal','true');else panel.removeAttribute('aria-modal');
-    for(const id of ['main','sidebar']){const node=doc.getElementById(id);if(node)node.inert=overlay;}
+    for(const id of ['main','sidebar','brandBar','navRail','engineBar']){const node=doc.getElementById(id);if(node)node.inert=overlay;}
   }
   function setOpen(open,{focus=false}={}){
     const wasOpen=!panel.hidden;
     if(open&&!wasOpen)previousFocus=doc.activeElement;
+    if(open){root.classList.remove('nav-open');doc.getElementById('railHistory')?.setAttribute('aria-expanded','false');}
+    root.classList.toggle('workspace-open',open);
     panel.hidden=!open;toggle.setAttribute('aria-expanded',String(open));toggle.setAttribute('aria-label',open?'Close workspace':'Open workspace');
     if(!open){expanded=false;root.classList.remove('ws-expanded');}
     reconcileOverlay();
@@ -56,13 +58,37 @@ export function createWorkspace(doc) {
     const receipt=message.meta?.spiral_verification?.status;
     return receipt?String(receipt).replaceAll('_',' '):'Completed · verification not recorded';
   }
+  function orbitGraphic(){
+    const ns='http://www.w3.org/2000/svg',svg=doc.createElementNS(ns,'svg');
+    svg.setAttribute('viewBox','0 0 320 228');svg.setAttribute('aria-hidden','true');svg.setAttribute('class','ws-geometry');
+    const g=doc.createElementNS(ns,'g');g.setAttribute('class','ws-geometry-rings');
+    [0,30,60,90,120,150].forEach((angle,i)=>{
+      const ring=doc.createElementNS(ns,'ellipse');
+      for(const [k,v] of Object.entries({cx:160,cy:114,rx:136,ry:43,transform:'rotate('+angle+' 160 114)',class:i%2?'ws-ring-muted':'ws-ring-bright'}))ring.setAttribute(k,v);
+      g.append(ring);
+    });
+    svg.append(g);
+    for(const [r,cls] of [[27,'ws-core-halo'],[8,'ws-core']]){
+      const circle=doc.createElementNS(ns,'circle');circle.setAttribute('cx','160');circle.setAttribute('cy','114');circle.setAttribute('r',r);circle.setAttribute('class',cls);svg.append(circle);
+    }
+    return svg;
+  }
+  function researchOverview(citations,isResearch){
+    const card=el('section',null,'ws-research-overview');
+    card.append(el('h3','RESEARCH INTELLIGENCE','ws-overview-heading'),orbitGraphic());
+    const rows=el('div',null,'ws-overview-rows');
+    const providers=[...new Set(citations.map(s=>s.provider).filter(Boolean))];
+    const items=[['Retrieved sources',isResearch?String(citations.length):'—'],['Evidence provider',isResearch&&providers.length?providers.join(', '):'Not retrieved'],['Verification',isResearch?'Not independently verified':'No research result']];
+    for(const [label,value] of items){const row=el('div',null,'ws-overview-row');row.append(el('span',label,'ws-overview-label'),el('span',value,'ws-overview-value'));rows.append(row);}
+    card.append(rows);return card;
+  }
   function render(){
     if(panel.hidden)return;
     const key=panel.contains(doc.activeElement)?doc.activeElement.dataset.wsKey:null;
     const scroll=panel.querySelector('.ws-content')?.scrollTop||0;
     panel.replaceChildren();
     const head=el('div',null,'ws-head');
-    const brand=el('div',null,'ws-brand');brand.append(el('span','◉','ws-orbit'),el('span','LIVE WORKSPACE','ws-kicker'));
+    const brand=el('div',null,'ws-brand');brand.append(el('span','◉','ws-orbit'),el('span','Live Workspace','ws-kicker'));
     head.append(brand,button(expanded?'Restore':'Expand',()=>{expanded=!expanded;root.classList.toggle('ws-expanded',expanded);reconcileOverlay();render();resize();},'expand'),button('Close',close,'close'));
     const title=el('h2',mode==='sources'?'Research sources':mode==='web'?'Source preview':'Document output');
     const receipt=el('p',statusLine(),'ws-status');receipt.setAttribute('role','status');
@@ -71,6 +97,7 @@ export function createWorkspace(doc) {
     for(const [id,label] of [['sources','Sources'],['web','Web'],['output','Output']]){
       const b=button(label,()=>switchMode(id),'mode-'+id);b.setAttribute('aria-pressed',String(mode===id));controls.append(b);
     }
+    const data=button('Data',()=>{},'mode-data');data.disabled=true;data.title='Data viewer is not integrated yet';controls.append(data);
     const settings=el('div',null,'ws-settings');
     const label=el('label','Auto-open '),check=el('input');check.type='checkbox';check.checked=auto;check.dataset.wsKey='auto';
     check.onchange=()=>{auto=check.checked;write('seren-workspace-auto',auto?'on':'off')};label.append(check);
@@ -79,6 +106,7 @@ export function createWorkspace(doc) {
     settings.append(label,width);
     const content=el('div',null,'ws-content');content.setAttribute('tabindex','0');content.setAttribute('aria-label',title.textContent);
     const citations=workspaceEvidence(message),isResearch=message?.meta?.route_mode==='research';
+    if(mode==='sources')content.append(researchOverview(citations,isResearch));
     if(!message){
       const empty=el('div',null,'ws-empty');empty.append(el('span','◉','ws-empty-orbit'),el('h3',pending?'Waiting for a result':'Your workspace is ready'),el('p',pending?'The engine has not returned a completed result.':'Run Smart Research, Perfect Summaries or Professional Reports to see the actual result here.'));content.append(empty);
     }else if(mode==='output'){
@@ -117,7 +145,8 @@ export function createWorkspace(doc) {
       if(s.url)article.append(el('p',new URL(s.url).hostname,'ws-domain'),link(s.url));
       content.append(nav,article,el('p','Full pages open in a new tab. Retrieved excerpts are not independently verified.','ws-note'));
     }
-    panel.append(head,title,receipt,controls,settings,content);
+    const footer=el('div',null,'ws-footer');footer.append(el('span','Visual Workspace'),button(expanded?'Restore view':'Expand view',()=>{expanded=!expanded;root.classList.toggle('ws-expanded',expanded);reconcileOverlay();render();resize();},'footer-expand'));
+    panel.append(head,controls,title,receipt,content,settings,footer);
     content.scrollTop=scroll;
     if(key){const target=[...panel.querySelectorAll('[data-ws-key]')].find(n=>n.dataset.wsKey===key);target?.focus({preventScroll:true});}
   }
@@ -133,6 +162,7 @@ export function createWorkspace(doc) {
     }
   });
   return{
+    openView(view){if(!['sources','web','output'].includes(view))return;mode=view;raw=false;setOpen(true,{focus:true});},
     sync(id,messages){
       const changed=thread!==id;
       if(changed){if(thread!=null)setOpen(false);thread=id;message=null;pending=null;dismissed=null;selected=0;raw=false;mode='sources';}
