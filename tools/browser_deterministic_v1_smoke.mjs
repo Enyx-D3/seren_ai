@@ -1,17 +1,28 @@
 import assert from 'node:assert/strict';
 import { existsSync } from 'node:fs';
+import { mkdir, writeFile } from 'node:fs/promises';
+import { join } from 'node:path';
 import { chromium } from 'playwright';
 
 const origin = process.env.SEREN_V1_TEST_URL || 'http://127.0.0.1:8799/';
 const installedChrome = existsSync('/usr/bin/chromium') ? '/usr/bin/chromium' : chromium.executablePath();
 const browser = await chromium.launch({ headless: true, executablePath: installedChrome, args: ['--no-sandbox'] });
-const page = await browser.newPage({ viewport: { width: 1280, height: 820 } });
+const page = await browser.newPage({ viewport: { width: 1280, height: 820 }, colorScheme:'dark', reducedMotion:'reduce' });
+const receiptDir=process.env.SEREN_UI_RECEIPTS;
+const visualReceipts=[];
+async function snapshot(name){
+  if(!receiptDir)return;
+  await mkdir(receiptDir,{recursive:true});
+  await page.evaluate(()=>document.fonts.ready);
+  const metrics=await page.evaluate(()=>{const box=id=>{const n=document.getElementById(id);const r=n.getBoundingClientRect();return {hidden:n.hidden,width:r.width,height:r.height,x:r.x,y:r.y}};return {width:innerWidth,height:innerHeight,theme:document.documentElement.dataset.theme,bodyBackground:getComputedStyle(document.body).backgroundColor,workspaceAccent:getComputedStyle(document.getElementById('liveWorkspace')).getPropertyValue('--ws-accent').trim(),main:box('main'),workspace:box('liveWorkspace'),orb:box('orb')};});
+  await page.screenshot({path:join(receiptDir,name+'.png'),animations:'disabled'});
+  visualReceipts.push({name,...metrics});
+  await writeFile(join(receiptDir,'layout-receipts.json'),JSON.stringify(visualReceipts,null,2)+'\n');
+}
 await page.route('**/api/research?*', route => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({
   provider: 'Brave Search', results: [{ title: 'Economic release', url: 'https://example.org/economy',
-    excerpt: 'The example index changed from 2.1% to 2.3% in the reporting period.' }, { title: 'Second source', url: 'https://example.org/second', excerpt: 'The second source offers a separate excerpt.' }],
+    excerpt: 'The example index changed from 2.1% to 2.3% in the reporting period.' }],
 }) }));
-let frameRequests=0;
-await page.route('https://example.org/economy',route=>{frameRequests++;return route.fulfill({contentType:'text/html',body:'<h1>Test webpage</h1><script>document.body.dataset.executed=1</script>'});});
 const modelRequests = [];
 page.on('request', request => {
   if (/\.(gguf)$|\/models\/parts\//i.test(new URL(request.url()).pathname)) modelRequests.push(request.url());
@@ -28,6 +39,8 @@ try {
   await page.goto(origin, { waitUntil: 'networkidle' });
   await page.locator('#modelLoadStatus').getByText('Deterministic V1 · no AI model required').waitFor();
   assert.equal(await page.locator('#modelName').innerText(), 'Perfect Summaries');
+  assert.equal(await page.locator('#liveWorkspace').isHidden(),true,'initial workspace closed');
+  await snapshot('01-original-dark-shell');
   await page.locator('#prompt').fill(source);
   await page.locator('#sendBtn').click();
   await page.locator('article.msg-ai .prose').last().getByText('Source-grounded summary', { exact: false }).waitFor();
@@ -42,6 +55,7 @@ try {
   await page.locator('article.msg-ai .prose').last().getByText('Executive summary', { exact: false }).waitFor();
   assert.match(await page.locator('article.msg-ai .prose').last().innerText(), /Scope and limitations/);
   await page.locator('#liveWorkspace .ws-reading').getByText('Executive summary',{exact:true}).waitFor();
+  await snapshot('02-dark-document-split');
   await page.locator('#liveWorkspace').getByRole('button',{name:'Exact text'}).click();
   assert.match(await page.locator('#liveWorkspace pre').innerText(), /# Evidence-based report/);
   await page.locator('#liveWorkspace').getByRole('button',{name:'Reading view'}).click();
@@ -61,23 +75,10 @@ try {
   // A real research result must reach the workspace, not merely the chat.
   await page.locator('#liveWorkspace').waitFor({state:'visible'});
   assert.match(await page.locator('#liveWorkspace').innerText(), /Economic release/);
-  await page.locator('#liveWorkspace').getByRole('button',{name:'Compare',exact:true}).click();
-  assert.equal(await page.locator('#liveWorkspace .ws-compare .ws-card').count(),2);
-  await page.locator('#liveWorkspace').getByRole('button',{name:'Sources',exact:true}).click();
-  assert.match(await page.locator('#liveWorkspace .ws-activity').innerText(), /Research activity/);
-  await page.locator('#liveWorkspace').getByRole('button',{name:'Preview source'}).first().click();
+  await snapshot('03-dark-research-sources');
+  await page.locator('#liveWorkspace').getByRole('button',{name:'Preview source'}).click();
   assert.match(await page.locator('#liveWorkspace').innerText(), /NOT A LIVE EMBED/);
   assert.equal(await page.locator('#liveWorkspace').getByRole('link',{name:'Open original website'}).getAttribute('href'), 'https://example.org/economy');
-  assert.equal(frameRequests,0,'no source page request before consent');
-  await page.getByRole('button',{name:'Load webpage preview'}).click();
-  const frame=page.locator('#liveWorkspace iframe');
-  assert.equal(await frame.getAttribute('sandbox'),'');
-  assert.equal(await frame.getAttribute('referrerpolicy'),'no-referrer');
-  await page.frameLocator('#liveWorkspace iframe').getByRole('heading',{name:'Test webpage'}).waitFor();
-  assert.equal(frameRequests,1);
-  assert.equal(await page.frameLocator('#liveWorkspace iframe').locator('body').getAttribute('data-executed'),null,'sandbox blocks source scripts');
-  await page.getByRole('button',{name:'Close webpage preview'}).click();
-  assert.equal(await frame.count(),0);
   await page.locator('#liveWorkspace').getByRole('button',{name:'Close',exact:true}).click();
   await page.locator('#liveWorkspace').waitFor({state:'hidden'});
   await page.locator('#documentFileInput').setInputFiles({ name: 'meeting-notes.txt', mimeType: 'text/plain', buffer: Buffer.from(source) });
@@ -115,6 +116,7 @@ try {
     assert.equal(await page.locator('#main').evaluate(n=>n.inert),true);
     const rect=await page.locator('#liveWorkspace').boundingBox();
     assert.ok(rect.x>=0&&rect.x+rect.width<=width+1,'mobile workspace fits viewport at '+width);
+    if(width===390||width===320)await snapshot('04-dark-mobile-'+width);
     await page.keyboard.press('Escape');
     await page.locator('#liveWorkspace').waitFor({state:'hidden'});
     assert.equal(await page.locator('#main').evaluate(n=>n.inert),false);
@@ -130,6 +132,12 @@ try {
     assert.ok(mainRect.width>=360,'conversation remains usable at '+width);
     await page.locator('#liveWorkspace').getByRole('button',{name:'Close',exact:true}).click();
   }
+  await page.setViewportSize({width:1280,height:820});
+  await page.locator('[data-theme-set="light"]').click();
+  assert.equal(await page.locator('html').getAttribute('data-theme'),'light');
+  await page.locator('#workspaceToggle').click();
+  await snapshot('05-light-document-split');
+  await page.locator('#liveWorkspace').getByRole('button',{name:'Close',exact:true}).click();
   console.log('WS-CP003.1 responsive controls: PASS (6 mobile widths, 3 desktop widths, real clicks, focus and split bounds)');
   console.log('browser deterministic V1 smoke: PASS (summary, report, research honesty, import, no model requests, persisted history)');
 } finally {

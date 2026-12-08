@@ -44,3 +44,7 @@ Owner requested all required plans updated first, multiple repositories anticipa
 
 ## 2026-12-08 — Pages release policy correction
 Owner requested a live GitHub Pages URL from the integration branch. Successful pushes on `feat/seren7-dynamic-workspace` now automatically deploy only after tests/build/Playwright/artifact gates pass; manual trigger also supported. No main merge or unrelated deployment authorized. GitHub repository metadata currently reports `has_pages: false`; repository admin must enable Settings → Pages → Source: GitHub Actions, and allow this branch in the `github-pages` environment if restricted. Default project URL expected: https://enyx-d3.github.io/seren_ai/ (not yet verified live). Deployment job prints actual URL to Actions summary. This supersedes prior manual-only Pages policy on this branch only. Never present an expected URL as verified deployment.
+
+
+## UI-first scope directive (2026-12-08)
+Owner requested UI only first. See [UI-only phase](SEREN7_UI_ONLY_PLAN.md) and [UI baseline audit](SEREN7_UI_BASELINE_AUDIT.md). Freeze research, writer, browser backend and external repo work. CP004 candidate archived, restore last verified UI baseline by forward commit. Preserve original checkpoint numbers and separately track scoped UI acceptance; no whole-product checkpoint promotion from UI-only results.

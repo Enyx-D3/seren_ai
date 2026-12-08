@@ -1,4 +1,4 @@
-// Read-only workspace. No new inference or executable source HTML. External frame loads require an explicit click.
+// Read-only workspace. No new inference, external requests or executable HTML.
 export function sourceUrl(value) {
   try { const u = new URL(value); return u.protocol === 'https:' && !u.username && !u.password ? u.href : null; }
   catch { return null; }
@@ -12,11 +12,6 @@ export function workspaceEvidence(message) {
   const items = Array.isArray(message?.meta?.citations) ? message.meta.citations : [];
   if(message?.meta?.route_mode === 'research') return items.filter(s=>s && typeof s.title==='string' && typeof s.excerpt==='string').map((s,i)=>({title:s.title,excerpt:s.excerpt,provider:String(s.provider||'Web'),url:sourceUrl(s.url),sourceIndex:Number.isInteger(s.sourceIndex)?s.sourceIndex:i+1}));
   return items.filter(s=>s && typeof s.text==='string' && Number.isInteger(s.line) && s.line>0).map(s=>({text:s.text,line:s.line,offset:s.offset}));
-}
-export function researchActivity(message) {
-  const labels = {general_request:'Requesting general search',general_response:'General search returned usable excerpts',general_unavailable:'General search unavailable',wiki_request:'Requesting Wikipedia fallback',wiki_response:'Wikipedia returned usable excerpts',wiki_unavailable:'Wikipedia unavailable',evidence_ready:'Source filtering complete'};
-  const events=Array.isArray(message?.meta?.research_activity)?message.meta.research_activity:[];
-  return events.filter(e=>e&&Object.hasOwn(labels,e.stage)).map(e=>({label:labels[e.stage],count:Number.isInteger(e.count)&&e.count>=0?e.count:null,elapsedMs:Number.isFinite(e.elapsedMs)&&e.elapsedMs>=0?e.elapsedMs:null}));
 }
 export function documentBlocks(value) {
   return String(value??'').split(/\r?\n/).filter(line=>line.trim()).map(line=>{
@@ -69,11 +64,11 @@ export function createWorkspace(doc) {
     const head=el('div',null,'ws-head');
     const brand=el('div',null,'ws-brand');brand.append(el('span','◉','ws-orbit'),el('span','LIVE WORKSPACE','ws-kicker'));
     head.append(brand,button(expanded?'Restore':'Expand',()=>{expanded=!expanded;root.classList.toggle('ws-expanded',expanded);reconcileOverlay();render();resize();},'expand'),button('Close',close,'close'));
-    const title=el('h2',mode==='sources'?'Research sources':mode==='web'?'Source preview':mode==='compare'?'Compare evidence':'Document output');
+    const title=el('h2',mode==='sources'?'Research sources':mode==='web'?'Source preview':'Document output');
     const receipt=el('p',statusLine(),'ws-status');receipt.setAttribute('role','status');
     const controls=el('div',null,'ws-controls');controls.setAttribute('role','group');controls.setAttribute('aria-label','Workspace views');
     const switchMode=id=>{mode=id;raw=false;render();panel.querySelector('.ws-content')?.scrollTo(0,0);};
-    for(const [id,label] of [['sources','Sources'],['web','Web'],['compare','Compare'],['output','Output']]){
+    for(const [id,label] of [['sources','Sources'],['web','Web'],['output','Output']]){
       const b=button(label,()=>switchMode(id),'mode-'+id);b.setAttribute('aria-pressed',String(mode===id));controls.append(b);
     }
     const settings=el('div',null,'ws-settings');
@@ -84,8 +79,6 @@ export function createWorkspace(doc) {
     settings.append(label,width);
     const content=el('div',null,'ws-content');content.setAttribute('tabindex','0');content.setAttribute('aria-label',title.textContent);
     const citations=workspaceEvidence(message),isResearch=message?.meta?.route_mode==='research';
-    const activity=researchActivity(pending||message);
-    if(activity.length){const timeline=el('details',null,'ws-evidence ws-activity');timeline.open=!!pending;timeline.append(el('summary','Research activity · '+activity.length+' events'));for(const event of activity){const line=event.label+(event.count===null?'':' · '+event.count+' sources')+(event.elapsedMs===null?'':' · '+event.elapsedMs+' ms');timeline.append(el('p',line));}content.append(timeline);}
     if(!message){
       const empty=el('div',null,'ws-empty');empty.append(el('span','◉','ws-empty-orbit'),el('h3',pending?'Waiting for a result':'Your workspace is ready'),el('p',pending?'The engine has not returned a completed result.':'Run Smart Research, Perfect Summaries or Professional Reports to see the actual result here.'));content.append(empty);
     }else if(mode==='output'){
@@ -108,10 +101,6 @@ export function createWorkspace(doc) {
       }
     }else if(!isResearch||!citations.length){
       content.append(el('p',isResearch?'No web evidence was returned. See Output for the engine’s result.':'This result is based on supplied text. See Output for its evidence.'));
-    }else if(mode==='compare'){
-      content.append(el('p','Compare retrieved excerpts side by side. Similar wording is not independent confirmation.','ws-note'));
-      const grid=el('div',null,'ws-compare');
-      for(const s of citations){const card=el('article',null,'ws-card');card.append(el('small','SOURCE '+s.sourceIndex+' · '+s.provider),el('h3',s.title),el('p',s.excerpt));if(s.url)card.append(link(s.url));grid.append(card);}content.append(grid);
     }else if(mode==='sources'){
       content.append(el('p',citations.length+' retrieved source'+(citations.length===1?'':'s')+' · '+(message.meta.via||'Web excerpts'),'ws-source-count'));
       citations.forEach((s,i)=>{
@@ -125,22 +114,8 @@ export function createWorkspace(doc) {
       nav.append(back,el('span',(selected+1)+' / '+citations.length,'ws-domain'),next);
       const article=el('article',null,'ws-document ws-reading');
       article.append(el('small','RETRIEVED EXCERPT · NOT A LIVE EMBED'),el('h3',s.title),el('p',s.excerpt));
-      if(s.url){
-        article.append(el('p',new URL(s.url).hostname,'ws-domain'),link(s.url));
-        const preview=el('div',null,'ws-frame-slot');
-        const load=button('Load webpage preview',()=>{
-          if(preview.querySelector('iframe'))return;
-          const frame=el('iframe',null,'ws-frame');
-          frame.title='Restricted webpage preview: '+s.title;
-          frame.setAttribute('sandbox','');
-          frame.referrerPolicy='no-referrer';
-          frame.src=s.url;
-          const unload=button('Close webpage preview',()=>{preview.replaceChildren();load.disabled=false;load.focus();});
-          load.disabled=true;preview.append(el('p','Preview requested. The website may block embedding or require scripts. We cannot confirm cross-origin rendering. Use the original link if blank.','ws-note'),unload,frame);
-        },'load-frame');
-        article.append(load,el('p','Loading contacts the source website. Scripts, forms and same-origin access are disabled.','ws-note'),preview);
-      }
-      content.append(nav,article,el('p','Retrieved excerpts are not independently verified. Full pages remain accessible via their original link.','ws-note'));
+      if(s.url)article.append(el('p',new URL(s.url).hostname,'ws-domain'),link(s.url));
+      content.append(nav,article,el('p','Full pages open in a new tab. Retrieved excerpts are not independently verified.','ws-note'));
     }
     panel.append(head,title,receipt,controls,settings,content);
     content.scrollTop=scroll;
@@ -168,7 +143,6 @@ export function createWorkspace(doc) {
       message=eligible;
       render();
     },
-    activity(answer){if(answer?.id===pending?.id){pending=answer;if(!panel.hidden)render();}},
     present(answer){const next=workspaceMode(answer);if(!next)return;message=answer;pending=null;mode=next;selected=0;raw=false;if(auto&&dismissed!==answer.id)setOpen(true);else render();}
   };
 }

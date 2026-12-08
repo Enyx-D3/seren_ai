@@ -63,13 +63,3 @@ assert.equal(blocked.status, 'unavailable');
 assert.equal(blocked.sourceCount, 0);
 assert.doesNotMatch(blocked.text, /Science is/);
 console.log('web research selftest: PASS (configured search, credentials isolation, wiki fallback, offline honesty, link filtering)');
-
-// WS-CP004: actual events and cancellation must not trigger fallback.
-const activity=[];
-await researchWeb('Evidence?',{onActivity:e=>activity.push(e),fetchImpl:async()=>jsonResponse({results:[{title:'A',url:'https://example.org/a',excerpt:'Evidence A'}]})});
-assert.deepEqual(activity.map(e=>e.stage),['general_request','general_response','evidence_ready']);
-assert.equal(activity.at(-1).count,1);
-const aborter=new AbortController();let calls=0;
-await assert.rejects(researchWeb('Cancel?',{signal:aborter.signal,fetchImpl:async(_url,{signal})=>{calls++;assert.equal(signal.aborted,false);aborter.abort();assert.equal(signal.aborted,true);throw new Error('aborted');}}),/Stopped/);
-assert.equal(calls,1,'cancelled request must not start Wikipedia fallback');
-console.log('WS-CP004 provider activity and cancellation PASS');

@@ -24,6 +24,8 @@ jobs:
       - run: npm run build:web
       - run: npx playwright install --with-deps chromium
       - name: Browser regression
+        env:
+          SEREN_UI_RECEIPTS: ui-receipts
         run: |
           bundle=$(find dist -maxdepth 1 -type d -name 'seren7-web-*' -print -quit)
           test -f "$bundle/index.html"
@@ -37,6 +39,13 @@ jobs:
           done
           test "$ready" = 1
           npm run test:browser:deterministic:v1
+      - name: Upload UI visual receipts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: seren7-ui-receipts
+          path: ui-receipts/
+          if-no-files-found: warn
       - name: Prepare Pages artifact
         run: |
           bundle=$(find dist -maxdepth 1 -type d -name 'seren7-web-*' -print -quit)

@@ -565,12 +565,7 @@ async function submitDeterministicV1(text, { regen = false } = {}) {
     await new Promise(resolve => setTimeout(resolve, 0));
     if (run.abortController.signal.aborted) throw new Error('Stopped');
     const result = mode === 'research'
-      ? await researchWeb(text, { signal: run.abortController.signal, onActivity: event => {
-          if (state.busy !== run || state.conversation?.id !== run.conversationId) return;
-          const researchActivity = [...(answer.meta.research_activity || []), { ...event, elapsedMs: Math.round(performance.now() - started) }];
-          answer.meta = { ...answer.meta, research_activity: researchActivity };
-          workspace.activity(answer);
-        } })
+      ? await researchWeb(text)
       : produceDeterministicV1(mode, text, { detailed: state.think });
     if (run.abortController.signal.aborted) throw new Error('Stopped');
     answer.content = result.text; answer.status = 'done';
@@ -589,7 +584,7 @@ async function submitDeterministicV1(text, { regen = false } = {}) {
   } catch (error) {
     answer.status = run.cancelled ? 'stopped' : 'error';
     answer.content = run.cancelled ? '' : 'Deterministic V1 error: ' + error.message;
-    await msg.update(answer.id, { status: answer.status, content: answer.content, meta: answer.meta });
+    await msg.update(answer.id, { status: answer.status, content: answer.content });
     setBusy(null); renderConversation(); status(error.message, true);
   }
 }
