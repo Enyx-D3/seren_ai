@@ -1,0 +1,10 @@
+import assert from 'node:assert/strict';
+import {sourceUrl,workspaceMode} from '../app/js/workspace.mjs';
+assert.equal(sourceUrl('https://example.org/a'),'https://example.org/a');
+for(const u of ['javascript:alert(1)','http://example.org','https://user:pw@example.org','bad'])assert.equal(sourceUrl(u),null);
+const message={role:'assistant',status:'done',model_id:'deterministic_v1',meta:{route_mode:'research'}};
+assert.equal(workspaceMode(message),'sources');
+assert.equal(workspaceMode({...message,meta:{route_mode:'report'}}),'output');
+assert.equal(workspaceMode({...message,status:'streaming'}),null);
+assert.equal(workspaceMode({...message,role:'user'}),null);
+console.log('workspace routing and URL tests PASS');

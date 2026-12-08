@@ -1,0 +1,51 @@
+name: Seren7 Workspace — build and Pages
+on:
+  push:
+    branches: [feat/seren7-dynamic-workspace]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    if: github.ref == 'refs/heads/feat/seren7-dynamic-workspace'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci
+      - run: npm run test:deterministic:v1
+      - run: node tools/workspace_selftest.mjs
+      - run: npm run build:web
+      - run: npx playwright install --with-deps chromium
+      - name: Browser regression
+        run: |
+          npm run serve > /tmp/seren.log 2>&1 &
+          for i in {1..30}; do curl -fsS http://127.0.0.1:8799/ >/dev/null && break; sleep 1; done
+          npm run test:browser:deterministic:v1
+      - name: Prepare Pages artifact
+        run: |
+          bundle=$(find dist -maxdepth 1 -type d -name 'seren7-web-*' -print -quit)
+          test -f "$bundle/index.html"
+          mkdir -p pages
+          cp -a "$bundle"/. pages/
+          touch pages/.nojekyll
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: pages
+  deploy:
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/feat/seren7-dynamic-workspace'
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy
+        id: deployment
+        uses: actions/deploy-pages@v4

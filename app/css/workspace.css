@@ -1,0 +1,21 @@
+/* Scoped workspace palette; original Seren shell/theme remains intact. */
+.live-workspace { --ws-width:42vw; --ws-bg:#111D2C; --ws-surface:#233247; --ws-text:#E2EAF2; --ws-accent:#67E8F9; flex:0 0 min(var(--ws-width),720px); min-width:0; height:100%; display:flex; flex-direction:column; gap:14px; padding:20px; color:var(--ws-text); background:var(--ws-bg); border-left:1px solid #35495f; overflow:hidden; z-index:3; }
+:root[data-theme="light"] .live-workspace { --ws-bg:#F0F5F9; --ws-surface:#fff; --ws-text:#18354a; --ws-accent:#08768a; }
+@media(prefers-color-scheme:light){:root:not([data-theme="dark"]) .live-workspace{--ws-bg:#F0F5F9;--ws-surface:#fff;--ws-text:#18354a;--ws-accent:#08768a}}
+.ws-head,.ws-controls,.ws-settings{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.ws-kicker{font-size:11px;letter-spacing:.12em;color:var(--ws-accent);margin-right:auto}
+.live-workspace h2{font-size:23px;margin:0;line-height:1.2;font-weight:500}
+.live-workspace h3{font-size:16px;margin:8px 0}
+.ws-btn{padding:7px 10px;border:1px solid #8299b255;border-radius:8px;color:inherit;font-size:12px}
+.ws-btn[aria-pressed="true"]{color:var(--ws-accent);background:var(--ws-surface)}
+.ws-settings{font-size:12px;justify-content:space-between}
+.ws-settings input[type=range]{max-width:45%;accent-color:var(--ws-accent)}
+.ws-content{flex:1;min-height:0;overflow:auto;overflow-wrap:anywhere;padding:4px;overscroll-behavior:contain}
+.ws-content p{line-height:1.6;font-size:14px}
+.ws-card{border:1px solid #8299b244;border-radius:14px;padding:14px;background:var(--ws-surface);margin-bottom:12px}
+.ws-card small,.ws-content>small{color:var(--ws-accent);font-size:11px}
+.ws-link{display:inline-block;color:var(--ws-accent);padding:7px 8px;font-size:12px}
+.ws-document{font:inherit;white-space:pre-wrap;overflow-wrap:anywhere;padding:18px;background:var(--ws-surface);border-radius:12px}
+.ws-expanded .live-workspace{position:absolute;inset:0;width:100%;z-index:80}
+@media(max-width:1100px){.live-workspace{position:absolute;inset:0 0 0 auto;width:min(100%,650px);z-index:80}.ws-settings input[type=range]{display:none}}
+@media(max-width:500px){.live-workspace{width:100%;padding:14px max(14px,env(safe-area-inset-right))}}

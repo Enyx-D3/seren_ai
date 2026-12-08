@@ -13,6 +13,8 @@ import { md } from './md.mjs';
 import { initOrb } from './orb.mjs';
 import { produceDeterministicV1 } from './deterministic-v1.mjs';
 import { researchWeb } from './web-research.mjs';
+import { createWorkspace } from './workspace.mjs';
+const workspace = createWorkspace(document);
 
 // New user-approved V1: three source-grounded features, no AI model loads.
 // The historical Falcon implementation remains below for source archaeology.
@@ -195,6 +197,7 @@ function renderThreads(filter = '') {
 }
 
 function renderConversation({ animate = true } = {}) {
+  workspace.sync(state.conversation?.id, state.messages);
   $('thread').replaceChildren();
   $('app').dataset.state = state.messages.length ? 'chat' : 'empty';
   state.messages.forEach((m, i) => {
@@ -575,6 +578,7 @@ async function submitDeterministicV1(text, { regen = false } = {}) {
     await msg.update(answer.id, { content: answer.content, status: answer.status, meta: answer.meta });
     await events.append(runId, 'complete', { mode, result_status: result.status, model_calls: 0 }, run.conversationId);
     setBusy(null); renderConversation({ animate: false });
+    if (state.conversation?.id === run.conversationId) workspace.present(answer);
     status(result.status === 'unavailable' ? 'Web research unavailable · no answer claimed' :
       'Deterministic output complete · no AI calls', result.status === 'unavailable');
   } catch (error) {

@@ -6,6 +6,7 @@
 <title>Seren 7</title>
 <link rel="stylesheet" href="fonts/fonts.css">
 <link rel="stylesheet" href="css/app.css">
+<link rel="stylesheet" href="css/workspace.css">
 <script type="module" src="js/main.mjs"></script>
 <style>[hidden]:not([hidden="until-found"]){display:none!important}</style>
 </head>
@@ -88,6 +89,7 @@
       </button>
       <div class="top-spacer"></div>
       <span class="agents-pill" id="agentsPill" hidden><i></i><span id="agentsPillText"></span></span>
+      <button class="icon-btn" id="workspaceToggle" aria-label="Open workspace" aria-controls="liveWorkspace" aria-expanded="false"><svg width="20" height="20"><use href="#i-side"/></svg></button>
       <button class="icon-btn" id="settingsBtnTop" aria-label="Settings"><svg width="18" height="18"><use href="#i-gear"/></svg></button>
       <button class="icon-btn" id="shareBtn" aria-label="Copy conversation"><svg width="20" height="20"><use href="#i-share"/></svg></button>
       <button class="icon-btn hide-desktop" id="newBtnTop" aria-label="New thread"><svg width="20" height="20"><use href="#i-new"/></svg></button>
@@ -129,6 +131,8 @@
       </div>
     </div>
   </main>
+
+  <aside id="liveWorkspace" class="live-workspace" aria-label="Live workspace" hidden></aside>
 
   <div class="orb" id="orb" aria-hidden="true">
     <div class="orb-inner">
