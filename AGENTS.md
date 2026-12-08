@@ -1,5 +1,7 @@
 # Universal Agent Engineering Contract — Seren 7
 
+> **Workspace checkpoint reporting (owner instruction, 2026-12-08):** Every development/status report must identify WS checkpoint ID, objective, baseline, exact changes, tests and actual results, failures/blockers, commit and CI/deployment receipt, current status (PASS/PARTIAL/FAIL/BLOCKED), and next dependency-ready checkpoint. Do not mark an unverified candidate complete; retain failure receipts and correct before promotion. Use existing workspace namespace and preserve historical checkpoint numbering.
+
 > **2026-12-08 — Workspace branch:** [Approved plan](docs/SEREN7_DYNAMIC_WORKSPACE_MASTER_PLAN.md), [multi-repo integration](docs/SEREN7_MULTI_REPO_INTEGRATION_PLAN.md), [registry](docs/workspace-repository-registry.json), [checkpoint ledger](docs/SEREN7_WORKSPACE_CHECKPOINT.md). Read these and the dated overlays in PRD, AppFlow, UI_Spec, TRD, Schema, Plan, SRS and Hosting before development. Preserve original UI and model-free deterministic V1. This branch adds a dynamic right panel only; historical B2/Falcon material remains research/reference. Freeze additional feature work until documentation and build recovery are reconciled. Do not integrate unspecified repositories, merge, or deploy automatically.
 
 

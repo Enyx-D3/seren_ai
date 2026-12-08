@@ -86,15 +86,35 @@ try {
   await page.locator('#sendBtn').click();
   await page.locator('article.msg-ai .prose').last().getByText('Source-grounded summary',{exact:false}).waitFor();
   assert.equal(await page.locator('#liveWorkspace').isHidden(),true,'manual auto-open override');
-  await page.setViewportSize({width:390,height:844});
-  await page.locator('#workspaceToggle').click();
-  await page.locator('#liveWorkspace').waitFor({state:'visible'});
-  assert.equal(await page.locator('#liveWorkspace').getAttribute('aria-modal'),'true');
-  assert.equal(await page.locator('#main').evaluate(n=>n.inert),true);
-  const rect=await page.locator('#liveWorkspace').boundingBox();
-  assert.ok(rect.x>=0&&rect.x+rect.width<=391,'mobile workspace fits viewport');
-  await page.keyboard.press('Escape');
-  assert.equal(await page.locator('#main').evaluate(n=>n.inert),false);
+  // Real pointer clicks: no force, no disabled actionability checks.
+  for(const width of [320,360,390,430,768,899]){
+    await page.setViewportSize({width,height:844});
+    const controls=await page.locator('.topbar button:visible').evaluateAll(nodes=>nodes.filter(n=>n.id!=='expandBtn').map(n=>({id:n.id,x:n.getBoundingClientRect().left,right:n.getBoundingClientRect().right})));
+    for(const c of controls)assert.ok(c.x>=-1&&c.right<=width+1,'header control outside viewport: '+c.id+' at '+width);
+    const model=controls.find(c=>c.id==='modelBtn'),ws=controls.find(c=>c.id==='workspaceToggle');
+    assert.ok(model.right<=ws.x+1,'model overlaps workspace at '+width);
+    await page.locator('#workspaceToggle').click();
+    await page.locator('#liveWorkspace').waitFor({state:'visible'});
+    assert.equal(await page.locator('#liveWorkspace').getAttribute('aria-modal'),'true');
+    assert.equal(await page.locator('#main').evaluate(n=>n.inert),true);
+    const rect=await page.locator('#liveWorkspace').boundingBox();
+    assert.ok(rect.x>=0&&rect.x+rect.width<=width+1,'mobile workspace fits viewport at '+width);
+    await page.keyboard.press('Escape');
+    await page.locator('#liveWorkspace').waitFor({state:'hidden'});
+    assert.equal(await page.locator('#main').evaluate(n=>n.inert),false);
+    assert.equal(await page.locator('#workspaceToggle').evaluate(n=>document.activeElement===n),true);
+  }
+  for(const width of [1101,1280,1440]){
+    await page.setViewportSize({width,height:844});
+    await page.locator('#workspaceToggle').click();
+    await page.locator('#liveWorkspace').waitFor({state:'visible'});
+    const slider=page.locator('#liveWorkspace input[type=range]');
+    await slider.fill('58');
+    const mainRect=await page.locator('#main').boundingBox();
+    assert.ok(mainRect.width>=360,'conversation remains usable at '+width);
+    await page.locator('#liveWorkspace').getByRole('button',{name:'Close',exact:true}).click();
+  }
+  console.log('WS-CP003.1 responsive controls: PASS (6 mobile widths, 3 desktop widths, real clicks, focus and split bounds)');
   console.log('browser deterministic V1 smoke: PASS (summary, report, research honesty, import, no model requests, persisted history)');
 } finally {
   await browser.close();
