@@ -41,15 +41,16 @@ try {
   assert.equal(await page.locator('#modelName').innerText(), 'Perfect Summaries');
   assert.equal(await page.locator('#liveWorkspace').isHidden(),true,'initial workspace closed');
   await snapshot('01-premium-dark-shell');
-  assert.equal(await page.locator('#navRail').count(),0,'persistent navigation rail removed');
-  assert.equal(await page.locator('#openNavBtn').isVisible(),true);
-  assert.ok((await page.locator('#main').boundingBox()).x<1,'no empty rail gap');
+  assert.equal(await page.locator('#navRail').isVisible(),true);
+  assert.equal(await page.locator('#brandBar').count(),0,'global brand header removed');
+  assert.ok((await page.locator('#main').boundingBox()).y<1,'no unused header gap');
+  assert.ok((await page.locator('#navRail').boundingBox()).y<1,'rail starts at top');
   assert.equal(await page.locator('#sidebar').isVisible(),false);
-  await page.locator('#openNavBtn').click();
+  await page.locator('#railHistory').click();
   await page.locator('#sidebar').waitFor({state:'visible'});
   await page.locator('#collapseBtn').click();
   await page.locator('#sidebar').waitFor({state:'hidden'});
-  await page.locator('#openNavBtn').click();
+  await page.locator('#railSearch').click();
   await page.locator('#sidebar').waitFor({state:'visible'});
   await page.waitForFunction(()=>document.activeElement===document.getElementById('searchInput'),null,{timeout:5000});
   assert.equal(await page.locator('#searchInput').evaluate(n=>n===document.activeElement),true);
@@ -113,7 +114,7 @@ try {
   assert.match(await page.locator('#liveWorkspace').innerText(), /Economic release/);
   await page.locator('#liveWorkspace').getByRole('checkbox',{name:'Auto-open'}).uncheck();
   await page.locator('#liveWorkspace').getByRole('button',{name:'Close',exact:true}).click();
-  await page.locator('#newBtnTop').click();
+  await page.locator('#railNew').click();
   await page.locator('#workspaceToggle').click();
   assert.doesNotMatch(await page.locator('#liveWorkspace').innerText(), /Economic release/);
   await page.locator('#liveWorkspace').getByRole('button',{name:'Close',exact:true}).click();
@@ -126,7 +127,6 @@ try {
   // Real pointer clicks: no force, no disabled actionability checks.
   for(const width of [320,360,390,430,768,899]){
     await page.setViewportSize({width,height:844});
-    assert.ok((await page.locator('#main').boundingBox()).x<1,'no rail gap at '+width);
     const controls=await page.locator('.topbar button:visible, #workspaceToggle').evaluateAll(nodes=>nodes.filter(n=>n.id!=='expandBtn').map(n=>({id:n.id,x:n.getBoundingClientRect().left,right:n.getBoundingClientRect().right})));
     for(const c of controls)assert.ok(c.x>=-1&&c.right<=width+1,'header control outside viewport: '+c.id+' at '+width);
     const model=controls.find(c=>c.id==='modelBtn'),ws=controls.find(c=>c.id==='workspaceToggle');
@@ -155,7 +155,7 @@ try {
     await page.locator('#liveWorkspace').getByRole('button',{name:'Close',exact:true}).click();
   }
   await page.setViewportSize({width:1280,height:820});
-  await page.locator('#openNavBtn').click();
+  await page.locator('#railHistory').click();
   await page.locator('[data-theme-set="light"]').click();
   await page.locator('#collapseBtn').click();
   assert.equal(await page.locator('html').getAttribute('data-theme'),'light');

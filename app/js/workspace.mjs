@@ -36,12 +36,12 @@ export function createWorkspace(doc) {
     const overlay=!panel.hidden&&isOverlay();
     panel.setAttribute('role',overlay?'dialog':'complementary');
     if(overlay)panel.setAttribute('aria-modal','true');else panel.removeAttribute('aria-modal');
-    for(const id of ['main','sidebar','brandBar','engineBar']){const node=doc.getElementById(id);if(node)node.inert=overlay;}
+    for(const id of ['main','sidebar','navRail','engineBar']){const node=doc.getElementById(id);if(node)node.inert=overlay;}
   }
   function setOpen(open,{focus=false}={}){
     const wasOpen=!panel.hidden;
     if(open&&!wasOpen)previousFocus=doc.activeElement;
-    if(open){root.classList.remove('nav-open');doc.getElementById('openNavBtn')?.setAttribute('aria-expanded','false');}
+    if(open){root.classList.remove('nav-open');doc.getElementById('railHistory')?.setAttribute('aria-expanded','false');}
     root.classList.toggle('workspace-open',open);
     panel.hidden=!open;toggle.setAttribute('aria-expanded',String(open));toggle.setAttribute('aria-label',open?'Close workspace':'Open workspace');
     if(!open){expanded=false;root.classList.remove('ws-expanded');}
