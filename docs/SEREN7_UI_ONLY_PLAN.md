@@ -15,3 +15,6 @@ Last verified candidate 18b38d36339361c0563e62e82c34e7c57cf9d466, CI run 4802475
 CP004 remains deferred until backend phase; the UI-only path is an owner scope change, not permission to mark skipped full CPs as passed. Do not advance a UI checkpoint until its own acceptance gates pass. Report full checkpoints separately from UI sub-gates.
 ## Acceptance
 No engine changes beyond baseline restoration. Build and existing browser regression pass. Dark/light theme and actual UI screenshots for desktop, report/source workspace and 320/390 mobile. No external iframe requests in UI-only phase. Keep failures visible. All new snapshots use synthetic local test inputs; no real user data. CI uploads screenshot and layout receipts even if test fails. Manual visual review remains mandatory.
+
+## CP002 selected reference
+Owner prefers premium navy/cyan three-column structure. See [CP002 visual target](SEREN7_UI_CP002_VISUAL_TARGET.md). This is the authoritative UI design direction for the next implementation; preserve original home orb and real controls.

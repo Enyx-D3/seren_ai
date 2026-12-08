@@ -30,3 +30,7 @@ Baseline 18b38d36339361c0563e62e82c34e7c57cf9d466. Changes: real provider stage 
 
 ## WS-CP001 — UI-first scope and baseline recovery
 Owner directive: UI first. Prior CP004 run 48025479033 failed iframe fixture rendering at browser test line 76; source preserved in archive/ws-cp004-research-candidate (f1be3c5893ed1733c26a28273c2ddf0ed73a8042). Restore tested UI baseline 18b38d36339361c0563e62e82c34e7c57cf9d466 on same working branch without force/reset; no research/writer development. UI-only plan and audit added; add screenshot/layout receipts in existing smoke suite, preserve original baseline assertions. Status PARTIAL until CI and actual visual review. Next WS-CP002 UI design system only, after scoped CP001 acceptance. Full CP001 non-UI audit and CP004 deferred, not passed.
+
+
+## WS-CP001 UI-only acceptance and WS-CP002 target
+Run https://github.com/Enyx-D3/seren_ai/actions/runs/48027107834 at eb78691c605a2609d3f2e16114efd472c5676354: build, deterministic tests, workspace tests, browser regression, six visual screenshot receipts, Pages deploy PASS. Reviewed baseline screenshot contact sheet/full research screenshot and layout receipts. Scoped UI baseline audit PASS; full CP001 non-UI audit deferred. Owner chose premium reference; design target recorded in SEREN7_UI_CP002_VISUAL_TARGET.md. CP002 visual implementation pending; no application code changes in this documentation commit.
