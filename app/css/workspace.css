@@ -61,3 +61,6 @@
   .live-workspace{flex-basis:min(var(--ws-width),720px,calc(100% - 660px))}
   .app.nav-collapsed .live-workspace{flex-basis:min(var(--ws-width),720px,calc(100% - 390px))}
 }
+
+/* WS-CP004 evidence comparison and opt-in restricted webpage preview. */
+.ws-compare{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));gap:10px}.ws-compare .ws-card{margin:0;min-width:0}.ws-activity{margin:0 0 12px}.ws-activity p{font-size:12px;margin:6px 0}.ws-frame-slot{min-width:0}.ws-frame{display:block;width:100%;height:clamp(240px,46vh,480px);border:1px solid #8299b255;border-radius:10px;background:white;margin-top:10px}.ws-controls .ws-btn{min-width:0;padding-inline:7px}

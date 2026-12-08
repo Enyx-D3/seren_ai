@@ -8,8 +8,10 @@ const browser = await chromium.launch({ headless: true, executablePath: installe
 const page = await browser.newPage({ viewport: { width: 1280, height: 820 } });
 await page.route('**/api/research?*', route => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({
   provider: 'Brave Search', results: [{ title: 'Economic release', url: 'https://example.org/economy',
-    excerpt: 'The example index changed from 2.1% to 2.3% in the reporting period.' }],
+    excerpt: 'The example index changed from 2.1% to 2.3% in the reporting period.' }, { title: 'Second source', url: 'https://example.org/second', excerpt: 'The second source offers a separate excerpt.' }],
 }) }));
+let frameRequests=0;
+await page.route('https://example.org/economy',route=>{frameRequests++;return route.fulfill({contentType:'text/html',body:'<h1>Test webpage</h1><script>document.body.dataset.executed=1</script>'});});
 const modelRequests = [];
 page.on('request', request => {
   if (/\.(gguf)$|\/models\/parts\//i.test(new URL(request.url()).pathname)) modelRequests.push(request.url());
@@ -59,9 +61,23 @@ try {
   // A real research result must reach the workspace, not merely the chat.
   await page.locator('#liveWorkspace').waitFor({state:'visible'});
   assert.match(await page.locator('#liveWorkspace').innerText(), /Economic release/);
-  await page.locator('#liveWorkspace').getByRole('button',{name:'Preview source'}).click();
+  await page.locator('#liveWorkspace').getByRole('button',{name:'Compare',exact:true}).click();
+  assert.equal(await page.locator('#liveWorkspace .ws-compare .ws-card').count(),2);
+  await page.locator('#liveWorkspace').getByRole('button',{name:'Sources',exact:true}).click();
+  assert.match(await page.locator('#liveWorkspace .ws-activity').innerText(), /Research activity/);
+  await page.locator('#liveWorkspace').getByRole('button',{name:'Preview source'}).first().click();
   assert.match(await page.locator('#liveWorkspace').innerText(), /NOT A LIVE EMBED/);
   assert.equal(await page.locator('#liveWorkspace').getByRole('link',{name:'Open original website'}).getAttribute('href'), 'https://example.org/economy');
+  assert.equal(frameRequests,0,'no source page request before consent');
+  await page.getByRole('button',{name:'Load webpage preview'}).click();
+  const frame=page.locator('#liveWorkspace iframe');
+  assert.equal(await frame.getAttribute('sandbox'),'');
+  assert.equal(await frame.getAttribute('referrerpolicy'),'no-referrer');
+  await page.frameLocator('#liveWorkspace iframe').getByRole('heading',{name:'Test webpage'}).waitFor();
+  assert.equal(frameRequests,1);
+  assert.equal(await page.frameLocator('#liveWorkspace iframe').locator('body').getAttribute('data-executed'),null,'sandbox blocks source scripts');
+  await page.getByRole('button',{name:'Close webpage preview'}).click();
+  assert.equal(await frame.count(),0);
   await page.locator('#liveWorkspace').getByRole('button',{name:'Close',exact:true}).click();
   await page.locator('#liveWorkspace').waitFor({state:'hidden'});
   await page.locator('#documentFileInput').setInputFiles({ name: 'meeting-notes.txt', mimeType: 'text/plain', buffer: Buffer.from(source) });
