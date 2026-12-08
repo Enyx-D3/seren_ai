@@ -47,8 +47,17 @@ try {
   await page.locator('article.msg-ai .prose').last().getByText('retrieved evidence', { exact: false }).waitFor();
   assert.match(await page.locator('article.msg-ai .prose').last().innerText(), /Economic release/);
 
-  await page.locator('#attachTextBtn').click();
+  // A real research result must reach the workspace, not merely the chat.
+  await page.locator('#liveWorkspace').waitFor({state:'visible'});
+  assert.match(await page.locator('#liveWorkspace').innerText(), /Economic release/);
+  await page.locator('#liveWorkspace').getByRole('button',{name:'Preview source'}).click();
+  assert.match(await page.locator('#liveWorkspace').innerText(), /NOT A LIVE EMBED/);
+  assert.equal(await page.locator('#liveWorkspace').getByRole('link',{name:'Open original website'}).getAttribute('href'), 'https://example.org/economy');
+  await page.locator('#liveWorkspace').getByRole('button',{name:'Close',exact:true}).click();
+  await page.locator('#liveWorkspace').waitFor({state:'hidden'});
   await page.locator('#documentFileInput').setInputFiles({ name: 'meeting-notes.txt', mimeType: 'text/plain', buffer: Buffer.from(source) });
+  // setInputFiles dispatches change; it does not await the async File.text() handler.
+  await page.waitForFunction(expected => document.getElementById('prompt').value === expected, source, { timeout: 10000 });
   assert.equal(await page.locator('#prompt').inputValue(), source);
   assert.deepEqual(modelRequests, [], 'V1 must not download or request model weights');
   await page.reload({ waitUntil: 'domcontentloaded' });

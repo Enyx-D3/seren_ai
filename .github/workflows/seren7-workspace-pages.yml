@@ -22,8 +22,17 @@ jobs:
       - run: npx playwright install --with-deps chromium
       - name: Browser regression
         run: |
-          npm run serve > /tmp/seren.log 2>&1 &
-          for i in {1..30}; do curl -fsS http://127.0.0.1:8799/ >/dev/null && break; sleep 1; done
+          bundle=$(find dist -maxdepth 1 -type d -name 'seren7-web-*' -print -quit)
+          test -f "$bundle/index.html"
+          node tools/serve.mjs "$bundle" > /tmp/seren.log 2>&1 &
+          server_pid=$!
+          trap 'kill "$server_pid" 2>/dev/null || true; cat /tmp/seren.log' EXIT
+          ready=0
+          for i in {1..30}; do
+            if curl -fsS http://127.0.0.1:8799/ >/dev/null 2>&1; then ready=1; break; fi
+            sleep 1
+          done
+          test "$ready" = 1
           npm run test:browser:deterministic:v1
       - name: Prepare Pages artifact
         run: |
