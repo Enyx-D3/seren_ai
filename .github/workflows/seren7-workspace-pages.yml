@@ -5,6 +5,9 @@ on:
   workflow_dispatch:
 permissions:
   contents: read
+concurrency:
+  group: seren7-workspace-pages
+  cancel-in-progress: false
 jobs:
   build:
     if: github.ref == 'refs/heads/feat/seren7-dynamic-workspace'
@@ -45,7 +48,7 @@ jobs:
         with:
           path: pages
   deploy:
-    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/feat/seren7-dynamic-workspace'
+    if: github.ref == 'refs/heads/feat/seren7-dynamic-workspace'
     needs: build
     runs-on: ubuntu-latest
     permissions:
@@ -55,6 +58,15 @@ jobs:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
+      - name: Verify GitHub Pages configuration
+        uses: actions/configure-pages@v5
       - name: Deploy
         id: deployment
         uses: actions/deploy-pages@v4
+      - name: Published URL
+        env:
+          PAGE_URL: ${{ steps.deployment.outputs.page_url }}
+        run: |
+          test -n "$PAGE_URL"
+          echo "### Published website: $PAGE_URL" >> "$GITHUB_STEP_SUMMARY"
+          echo "$PAGE_URL"

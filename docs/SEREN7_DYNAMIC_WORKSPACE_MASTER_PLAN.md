@@ -40,3 +40,7 @@ Develop → Run → Test → Identify failures → Fix → Retest → Promote on
 
 ## 2026-12-08 pre-development gate
 Owner requested all required plans updated first, multiple repositories anticipated, build recovery before further feature development. WS-CP000 (new prerequisite, no original WS renumbering): reconcile AGENTS/README and six canonical specs plus SRS, hosting, V1 product, traceability; register intake process; repair existing CI failure and obtain rerun evidence. See SEREN7_MULTI_REPO_INTEGRATION_PLAN.md. No unspecified repositories imported. Existing initial implementation remains a provisional candidate until regression passes.
+
+
+## 2026-12-08 — Pages release policy correction
+Owner requested a live GitHub Pages URL from the integration branch. Successful pushes on `feat/seren7-dynamic-workspace` now automatically deploy only after tests/build/Playwright/artifact gates pass; manual trigger also supported. No main merge or unrelated deployment authorized. GitHub repository metadata currently reports `has_pages: false`; repository admin must enable Settings → Pages → Source: GitHub Actions, and allow this branch in the `github-pages` environment if restricted. Default project URL expected: https://enyx-d3.github.io/seren_ai/ (not yet verified live). Deployment job prints actual URL to Actions summary. This supersedes prior manual-only Pages policy on this branch only. Never present an expected URL as verified deployment.
