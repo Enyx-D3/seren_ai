@@ -1,5 +1,8 @@
 # Seren 7 — Deterministic Research, Summaries & Reports (V1)
 
+> **2026-12-08 — Workspace branch:** [Approved plan](docs/SEREN7_DYNAMIC_WORKSPACE_MASTER_PLAN.md), [multi-repo integration](docs/SEREN7_MULTI_REPO_INTEGRATION_PLAN.md), [registry](docs/workspace-repository-registry.json), [checkpoint ledger](docs/SEREN7_WORKSPACE_CHECKPOINT.md). Read these and the dated overlays in PRD, AppFlow, UI_Spec, TRD, Schema, Plan, SRS and Hosting before development. Preserve original UI and model-free deterministic V1. This branch adds a dynamic right panel only; historical B2/Falcon material remains research/reference. Freeze additional feature work until documentation and build recovery are reconciled. Do not integrate unspecified repositories, merge, or deploy automatically.
+
+
 > **New V1 direction, 2026-11-17:** The current default UI has three features: **Smart Research**, **Perfect Summaries**, and **Professional Reports**. It calls **no AI model**. Summaries/reports are initial extractive drafts; general web search needs a server-side provider key, with a limited Wikipedia fallback. This is a development checkpoint, **not final quality certification**. See [V1 scope, tests, milestones and setup](docs/V1_DETERMINISTIC_PRODUCT.md).
 
 The material below documents the historical Falcon/B2 implementation preserved for archaeology and rollback, not the new V1 runtime behavior.

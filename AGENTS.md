@@ -1,5 +1,8 @@
 # Universal Agent Engineering Contract — Seren 7
 
+> **2026-12-08 — Workspace branch:** [Approved plan](docs/SEREN7_DYNAMIC_WORKSPACE_MASTER_PLAN.md), [multi-repo integration](docs/SEREN7_MULTI_REPO_INTEGRATION_PLAN.md), [registry](docs/workspace-repository-registry.json), [checkpoint ledger](docs/SEREN7_WORKSPACE_CHECKPOINT.md). Read these and the dated overlays in PRD, AppFlow, UI_Spec, TRD, Schema, Plan, SRS and Hosting before development. Preserve original UI and model-free deterministic V1. This branch adds a dynamic right panel only; historical B2/Falcon material remains research/reference. Freeze additional feature work until documentation and build recovery are reconciled. Do not integrate unspecified repositories, merge, or deploy automatically.
+
+
 > Current scope/status reconciliation: 2026-11-04. See [docs/SRS.md](docs/SRS.md) §§9–18 and [docs/Seren7_V2_Recovery_Coverage.md](docs/Seren7_V2_Recovery_Coverage.md). Earlier checkpoint sections retain their historical cutoff; they do not override this dated reconciliation.
 
 ## 2026-11-03 — Owner-authorized Seren 7 V2 research exception (CP023-DOCS)

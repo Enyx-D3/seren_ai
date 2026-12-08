@@ -1,4 +1,11 @@
 # Seren 7 — Consolidated Software Requirements Specification (CP023-DOCS, 2026-11-03)
+
+> **2026-12-08 — Dynamic Workspace branch normative overlay.** Applies to `feat/seren7-dynamic-workspace` only. Founder-approved [master plan](SEREN7_DYNAMIC_WORKSPACE_MASTER_PLAN.md) and [multi-repository integration plan](SEREN7_MULTI_REPO_INTEGRATION_PLAN.md) govern new work. Active V1 is model-free deterministic summary/report/research; earlier Falcon/B2 descriptions below are preserved historical/experimental contracts, not active runtime claims. Do not renumber original checkpoints. No full browser application or replacement of existing Seren7 UI; Audio Lab is design inspiration only. New source candidates are not integrated or approved merely by being listed.
+
+### Workspace branch requirements
+WS-R01 preserve original shell/history/orb and deterministic V1 no-model path; WS-R02 dark workspace with accessible manual override, responsive resize and close; WS-R03 real source provenance and honest failure/empty states; WS-R04 original-source fallback without bypassing site restrictions; WS-R05 exact existing output with no fabricated stream; WS-R06 independent adapter boundaries and repository provenance; WS-R07 build/regression, privacy and measured performance gates; WS-R08 later bounded focus/zoom and reduced motion; WS-R09 no public deploy without deliberate trigger and permissions. Historical requirements below remain preserved; no evidence of full product release.
+
+---
 **Status:** owner-requested combined V1/V2 master SRS, reconciled 2026-11-04. §§9–18 restore the full MRS research scope; documentation is not code/release proof.
 **Source of truth:** GitHub Enyx-D3/seren_ai main d2fd6bc (active V1 including narrow logic/code diagnostics), the committed concise SRS at `docs/Seren 7 SRS.md`, owner discussion through 2026-11-03, 2026-11-02 experimental CP010–CP022 handoff (not main-integrated), and preserved 810-line V1 SRS reproduced below.
 **Precedence:** In any older V1 text below, "exactly one Falcon", "Coder prohibited", "no TinyLinux", and comparable constraints describe the protected default V1 product. The owner has authorized research on one additional *optional* Coder specialist and isolated tools for V2 only. V2's implementation and benchmark acceptance remain unverified.

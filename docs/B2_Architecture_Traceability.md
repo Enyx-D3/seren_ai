@@ -1,5 +1,12 @@
 # B2 Spiral architecture traceability — 2026-11-01
 
+> **2026-12-08 — Dynamic Workspace branch normative overlay.** Applies to `feat/seren7-dynamic-workspace` only. Founder-approved [master plan](SEREN7_DYNAMIC_WORKSPACE_MASTER_PLAN.md) and [multi-repository integration plan](SEREN7_MULTI_REPO_INTEGRATION_PLAN.md) govern new work. Active V1 is model-free deterministic summary/report/research; earlier Falcon/B2 descriptions below are preserved historical/experimental contracts, not active runtime claims. Do not renumber original checkpoints. No full browser application or replacement of existing Seren7 UI; Audio Lab is design inspiration only. New source candidates are not integrated or approved merely by being listed.
+
+### Workspace traceability (separate namespace)
+WS-R01 → main.mjs/index.html and browser deterministic V1 smoke; WS-R02 → workspace.css/workspace.mjs and interaction/viewport regression; WS-R03/04 → web-research.mjs + meta.citations and workspace URL/source tests; WS-R05 → deterministic-v1.mjs and document equivalence check; WS-R06 → integration plan/registry and adapter qualification; WS-R07 → Pages workflow and checkpoint receipts; WS-R08/09 → future visual controls and manual deployment gate. Initial code candidate is not production-qualified.
+
+---
+
 > Current scope/status reconciliation: 2026-11-04. See [SRS.md](SRS.md) §§9–18 and [Seren7_V2_Recovery_Coverage.md](Seren7_V2_Recovery_Coverage.md). Earlier checkpoint sections retain their historical cutoff; they do not override this dated reconciliation.
 
 ## CP024 Patch 2 — source → operation → test mapping (prepared, not merged)

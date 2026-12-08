@@ -1,5 +1,12 @@
 # Seren-7 V1 — deterministic product development
 
+> **2026-12-08 — Dynamic Workspace branch normative overlay.** Applies to `feat/seren7-dynamic-workspace` only. Founder-approved [master plan](SEREN7_DYNAMIC_WORKSPACE_MASTER_PLAN.md) and [multi-repository integration plan](SEREN7_MULTI_REPO_INTEGRATION_PLAN.md) govern new work. Active V1 is model-free deterministic summary/report/research; earlier Falcon/B2 descriptions below are preserved historical/experimental contracts, not active runtime claims. Do not renumber original checkpoints. No full browser application or replacement of existing Seren7 UI; Audio Lab is design inspiration only. New source candidates are not integrated or approved merely by being listed.
+
+### Dynamic Workspace scope extension
+The three existing modes remain unchanged. A new optional view displays real evidence and generated output without rewriting the engine. Current candidate provides source excerpts and external links, not a full live web browser; completed deterministic output, not streamed writing. Validate the actual product and retain the known limitations of the underlying extractive baseline. Multiple repo adapters must pass qualification before replacing any existing engine.
+
+---
+
 ## User-facing scope (approved November 17, 2026)
 
 1. **Smart Research:** enter a question, search the internet, inspect retrieved evidence, and follow source links.

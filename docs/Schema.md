@@ -1,5 +1,12 @@
 # Schema — Local Seren 7 Data and Event Contracts
 
+> **2026-12-08 — Dynamic Workspace branch normative overlay.** Applies to `feat/seren7-dynamic-workspace` only. Founder-approved [master plan](SEREN7_DYNAMIC_WORKSPACE_MASTER_PLAN.md) and [multi-repository integration plan](SEREN7_MULTI_REPO_INTEGRATION_PLAN.md) govern new work. Active V1 is model-free deterministic summary/report/research; earlier Falcon/B2 descriptions below are preserved historical/experimental contracts, not active runtime claims. Do not renumber original checkpoints. No full browser application or replacement of existing Seren7 UI; Audio Lab is design inspiration only. New source candidates are not integrated or approved merely by being listed.
+
+### Workspace schema contract
+Existing message shape remains authoritative: role, status, model_id, content, meta.route_mode, meta.via, meta.citations, meta.source_count, meta.spiral_verification. Research citations include title/url/excerpt/provider/sourceIndex; writer citations include text/line/offset. Only completed deterministic messages route automatically. UI state: conversation identity, selected result/source, mode, open/expanded, width and auto-open preference. No IndexedDB migration for initial workspace. Persist only user preference; no external page data or credentials in registry. Future adapter results require schema version, source provenance, capability, terminal status and error information.
+
+---
+
 > Current scope/status reconciliation: 2026-11-04. See [SRS.md](SRS.md) §§9–18 and [Seren7_V2_Recovery_Coverage.md](Seren7_V2_Recovery_Coverage.md). Earlier checkpoint sections retain their historical cutoff; they do not override this dated reconciliation.
 
 ## CP024 Patch 2 — Experimental graph-premise receipts (no migration)

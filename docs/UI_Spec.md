@@ -1,5 +1,12 @@
 # UI_Spec — Preserve Seren 7, Connect Real Local Intelligence
 
+> **2026-12-08 — Dynamic Workspace branch normative overlay.** Applies to `feat/seren7-dynamic-workspace` only. Founder-approved [master plan](SEREN7_DYNAMIC_WORKSPACE_MASTER_PLAN.md) and [multi-repository integration plan](SEREN7_MULTI_REPO_INTEGRATION_PLAN.md) govern new work. Active V1 is model-free deterministic summary/report/research; earlier Falcon/B2 descriptions below are preserved historical/experimental contracts, not active runtime claims. Do not renumber original checkpoints. No full browser application or replacement of existing Seren7 UI; Audio Lab is design inspiration only. New source candidates are not integrated or approved merely by being listed.
+
+### Workspace visual contract
+Approved palette: #0D1420, #111D2C, #233247, #67E8F9, #E2EAF2. Existing Seren7 orb, sidebar, chat layout and typography preserved; workspace uses scoped glass-style navy surfaces and cyan active controls. Preserve light/system theme. Right side desktop, responsive overlay/sheet on smaller screens; no Chrome-like address bar, bookmarks or browser chrome. Keyboard, focus return, contrast, reduced motion, safe areas, resize, expand and close. Visual Cameraman is later phase, not current functionality.
+
+---
+
 > Current scope/status reconciliation: 2026-11-04. See [SRS.md](SRS.md) §§9–18 and [Seren7_V2_Recovery_Coverage.md](Seren7_V2_Recovery_Coverage.md). Earlier checkpoint sections retain their historical cutoff; they do not override this dated reconciliation.
 
 ## 2026-11-03 — V2 visual/interaction addendum (CP023-DOCS)

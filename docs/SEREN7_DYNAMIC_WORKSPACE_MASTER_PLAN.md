@@ -37,3 +37,6 @@ Normal chat: closed; research: sources/citations; show website: web viewer; repo
 First target WS-CP001–006; later P1/P2 features. No MRS companion, B2D network, autonomous habit learning, full browser chrome or audio enhancement in first release.
 ## Acceptance
 Develop → Run → Test → Identify failures → Fix → Retest → Promote only with evidence. No regression; chat retained while workspace changes; supported web preview and restricted-source fallback; real citations and writer output; actual status; responsive/mobile and keyboard; reduced motion; boundary lock; baseline performance comparison; permissioned access only. Record baseline, changes, test environment, exact commands/results, limitations and rollback. Never claim release from source inspection alone.
+
+## 2026-12-08 pre-development gate
+Owner requested all required plans updated first, multiple repositories anticipated, build recovery before further feature development. WS-CP000 (new prerequisite, no original WS renumbering): reconcile AGENTS/README and six canonical specs plus SRS, hosting, V1 product, traceability; register intake process; repair existing CI failure and obtain rerun evidence. See SEREN7_MULTI_REPO_INTEGRATION_PLAN.md. No unspecified repositories imported. Existing initial implementation remains a provisional candidate until regression passes.

@@ -1,5 +1,12 @@
 # Static web hosting and local model setup
 
+> **2026-12-08 — Dynamic Workspace branch normative overlay.** Applies to `feat/seren7-dynamic-workspace` only. Founder-approved [master plan](SEREN7_DYNAMIC_WORKSPACE_MASTER_PLAN.md) and [multi-repository integration plan](SEREN7_MULTI_REPO_INTEGRATION_PLAN.md) govern new work. Active V1 is model-free deterministic summary/report/research; earlier Falcon/B2 descriptions below are preserved historical/experimental contracts, not active runtime claims. Do not renumber original checkpoints. No full browser application or replacement of existing Seren7 UI; Audio Lab is design inspiration only. New source candidates are not integrated or approved merely by being listed.
+
+### Workspace hosting and CI
+GitHub Actions workflow .github/workflows/seren7-workspace-pages.yml: push on workspace branch runs deterministic tests, workspace tests, build, Playwright regression, uploads Pages artifact only after gates. Manual deployment requires Pages Source=GitHub Actions and environment branch permission. GitHub Pages is static, not Brave API hosting. No GGUF weights or credentials published. Test the exact artifact, preserve failed receipts, do not promote on a skipped gate. See checkpoint ledger for run status.
+
+---
+
 > Current scope/status reconciliation: 2026-11-04. See [SRS.md](SRS.md) §§9–18 and [Seren7_V2_Recovery_Coverage.md](Seren7_V2_Recovery_Coverage.md). Earlier checkpoint sections retain their historical cutoff; they do not override this dated reconciliation.
 
 1. Run `npm ci` and `npm run build:web` from this repository for the model-free release. For **private local use**, `npm run build:web:local-models` checks the single active Instruct GGUF hash and copies that file into `models/parts/` inside a gitignored `dist/seren7-web-*` bundle. The GGUF is about 56 MiB and the bundle includes `MODEL_BUNDLE_NOTICE.txt`. Do not publish a model-included bundle without reviewing the Falcon model license and redistribution obligations.

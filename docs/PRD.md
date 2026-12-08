@@ -1,5 +1,12 @@
 # PRD — Seren 7 Local Falcon Instruct + B2 Spiral
 
+> **2026-12-08 — Dynamic Workspace branch normative overlay.** Applies to `feat/seren7-dynamic-workspace` only. Founder-approved [master plan](SEREN7_DYNAMIC_WORKSPACE_MASTER_PLAN.md) and [multi-repository integration plan](SEREN7_MULTI_REPO_INTEGRATION_PLAN.md) govern new work. Active V1 is model-free deterministic summary/report/research; earlier Falcon/B2 descriptions below are preserved historical/experimental contracts, not active runtime claims. Do not renumber original checkpoints. No full browser application or replacement of existing Seren7 UI; Audio Lab is design inspiration only. New source candidates are not integrated or approved merely by being listed.
+
+### Workspace product requirements
+Preserve original chat/history/orb, existing three deterministic modes and light/system settings. Add premium dark navy/cyan task-aware right workspace: Sources, Web, Output, later Data and Presentation. Closed by default, user override, responsive, expandable and resizable. First release WS-CP001–006; advanced camera, audio and network are deferred. Research citations are retrieved evidence, not independent truth verification. No invented progress or claims of general AI capability.
+
+---
+
 > Current scope/status reconciliation: 2026-11-04. See [SRS.md](SRS.md) §§9–18 and [Seren7_V2_Recovery_Coverage.md](Seren7_V2_Recovery_Coverage.md). Earlier checkpoint sections retain their historical cutoff; they do not override this dated reconciliation.
 
 ## 2026-11-03 — Seren 7 V2 product-scope reconciliation (CP023-DOCS; normative)

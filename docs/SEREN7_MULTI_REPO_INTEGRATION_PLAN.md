@@ -1,0 +1,14 @@
+# Seren7 — multi-repository integration plan
+Status: approved workspace direction; repository intake process proposed 2026-12-08. Specific external repositories await identification and authorization.
+## Source control
+Seren7 remains the integration host. Keep feat/v1-deterministic-research-writer unchanged; use feat/seren7-dynamic-workspace for integration. Do not clone or import entire repositories merely because they are accessible. Each incoming repo has an owner-approved purpose, exact commit, license/redistribution status, build/test commands, dependency/resource profile, capability limits and adapter contract. Keep upstream lineage. Prefer minimal adapter/package boundaries over copying. No unpinned branch-head production dependencies.
+## Intake lifecycle
+REGISTERED → AUDITED → CONTRACTED → ISOLATED_TESTED → INTEGRATED_CANDIDATE → REGRESSION_PASS → APPROVED. BLOCKED/REJECTED remain visible. Record source commit and results at every step. Unknown repo or license = hold. No arbitrary upstream scripts executed automatically; no secret transfer or remote inference. Do not import private data into public artifacts.
+## Integration architecture
+Existing host shell and chat remain stable. Incoming modules are engines, research sources, renderers/viewers, or optional tools; each exposes a versioned interface with input/output/error/cancellation, permissions and source provenance. Research can operate without browser rendering. Browser service remains optional and permissioned. Source extraction and writer algorithms are not altered by UI presentation. Route real engine events to workspace controller. New functionality defaults off until proven.
+## Parallel work protocol
+One module owner/branch per intake, one reviewer, one independent test receipt. Rebase or merge only after explicit approval where required; no protected branch changes. Maintain small atomic commits and rollback, prevent simultaneous writes to shared contracts. Before connecting a new repo run its own unit tests, adapter contract tests, host regression, offline/privacy and resource checks. Retain failed and successful results. No fabricated status.
+## Checkpoint order
+WS-CP000 documentation reconciliation and build recovery; WS-CP001 audit baseline; WS-CP002–006 core workspace; WS-CP007 advanced visual; WS-CP008 independent release tests; WS-CP009 release. Parallel repository audits may start after CP000 gate; integration requires source identity and accepted interface. Use registry file and checkpoint receipts.
+## Source registry
+docs/workspace-repository-registry.json is canonical intake ledger. Audio Lab URL is a design reference, not a code dependency. Genspark is concept reference only. Do not assume GraphOS, AISIF or other related repos are dependencies until source/purpose is confirmed by owner.

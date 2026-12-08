@@ -1,0 +1,39 @@
+{
+  "schema_version": 1,
+  "host": {
+    "repository": "Enyx-D3/seren_ai",
+    "base_branch": "feat/v1-deterministic-research-writer",
+    "integration_branch": "feat/seren7-dynamic-workspace",
+    "observed_candidate_commit": "3285df3e1b7ede0cffa131267c60e299b3632b48"
+  },
+  "repositories": [],
+  "intake_required": [
+    "repository",
+    "commit_sha",
+    "purpose",
+    "owner_approval",
+    "license",
+    "interface_version",
+    "build_commands",
+    "test_commands",
+    "capabilities",
+    "data_permissions",
+    "resource_profile",
+    "status",
+    "evidence",
+    "rollback"
+  ],
+  "references": [
+    {
+      "name": "Brain2 Audio Lab",
+      "url": "https://brain2-audio-enhancer-2026.enyx-d3.chatgpt.site",
+      "purpose": "visual inspiration only",
+      "code_dependency": false
+    },
+    {
+      "name": "Genspark",
+      "purpose": "workspace concept only",
+      "code_dependency": false
+    }
+  ]
+}
