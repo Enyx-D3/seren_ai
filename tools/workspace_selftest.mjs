@@ -11,3 +11,9 @@ assert.deepEqual(workspaceEvidence({...message,meta:{route_mode:'research',citat
 assert.deepEqual(workspaceEvidence({...message,meta:{route_mode:'report',citations:[{line:1,text:'A',offset:0},{line:-1,text:'B'}]}}),[{line:1,text:'A',offset:0}]);
 assert.deepEqual(documentBlocks('# Report\n\n## Section\n<literal>'),[{kind:'heading',level:1,text:'Report'},{kind:'heading',level:2,text:'Section'},{kind:'paragraph',text:'<literal>'}]);
 console.log('workspace routing, evidence, document and URL tests PASS');
+
+import {browserAddress} from '../app/js/native-browser.mjs';
+assert.equal(browserAddress('example.org/a'),'https://example.org/a');
+assert.equal(browserAddress('https://example.org/'),'https://example.org/');
+for(const url of ['javascript:alert(1)','http://example.org','https://u:p@example.org','file:///etc/passwd','hello world',''])assert.equal(browserAddress(url),null);
+console.log('native browser address validation PASS');

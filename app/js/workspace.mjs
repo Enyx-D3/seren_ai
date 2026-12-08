@@ -1,3 +1,4 @@
+import { createNativeBrowser } from './native-browser.mjs';
 // Read-only workspace. No new inference, external requests or executable HTML.
 export function sourceUrl(value) {
   try { const u = new URL(value); return u.protocol === 'https:' && !u.username && !u.password ? u.href : null; }
@@ -44,13 +45,14 @@ export function createWorkspace(doc) {
     if(open){root.classList.remove('nav-open');doc.getElementById('railHistory')?.setAttribute('aria-expanded','false');}
     root.classList.toggle('workspace-open',open);
     panel.hidden=!open;toggle.setAttribute('aria-expanded',String(open));toggle.setAttribute('aria-label',open?'Close workspace':'Open workspace');
-    if(!open){expanded=false;root.classList.remove('ws-expanded');}
+    if(!open){expanded=false;root.classList.remove('ws-expanded','ws-browser');}
     reconcileOverlay();
     if(open){render();if(focus||(!wasOpen&&isOverlay()))panel.querySelector('[data-ws-key="close"]')?.focus();}
     else if(wasOpen&&focus)(previousFocus?.isConnected?previousFocus:toggle).focus();
     resize();
   }
-  function close(){dismissed=pending?.id??message?.id;setOpen(false,{focus:true});}
+  const browser=createNativeBrowser(doc,{close:()=>close(),orbit:()=>orbitGraphic()});
+  function close(){dismissed=pending?.id??message?.id;if(mode==='browser')mode=workspaceMode(message)||'sources';setOpen(false,{focus:true});}
   function link(url){const a=el('a','Open original website ↗','ws-link');a.href=url;a.target='_blank';a.rel='noopener noreferrer';return a;}
   function statusLine(){
     if(pending)return pending.status==='streaming'?'Processing in the existing engine…':pending.status==='error'?'Latest operation failed.': 'Latest operation stopped.';
@@ -86,6 +88,8 @@ export function createWorkspace(doc) {
     if(panel.hidden)return;
     const key=panel.contains(doc.activeElement)?doc.activeElement.dataset.wsKey:null;
     const scroll=panel.querySelector('.ws-content')?.scrollTop||0;
+    root.classList.toggle('ws-browser',mode==='browser');
+    if(mode==='browser'){let host=panel.querySelector('.nb-shell');if(!host){host=el('div');panel.replaceChildren(host);}browser.render(host,message?.meta?.route_mode==='research'?workspaceEvidence(message):[]);return;}
     panel.replaceChildren();
     const head=el('div',null,'ws-head');
     const brand=el('div',null,'ws-brand');brand.append(el('span','◉','ws-orbit'),el('span','Live Workspace','ws-kicker'));
@@ -104,6 +108,7 @@ export function createWorkspace(doc) {
     const width=el('input');width.type='range';width.min='34';width.max='58';width.value=panel.dataset.width;width.setAttribute('aria-label','Workspace width');width.dataset.wsKey='width';
     width.oninput=()=>{panel.dataset.width=width.value;panel.style.setProperty('--ws-width',width.value+'vw');write('seren-workspace-width',width.value);resize();};
     settings.append(label,width);
+    if(mode==='web')settings.append(button('Open browser',()=>{mode='browser';expanded=false;root.classList.remove('ws-expanded');reconcileOverlay();render();panel.querySelector('[data-nb-key=address]')?.focus();resize();},'open-browser'));
     const content=el('div',null,'ws-content');content.setAttribute('tabindex','0');content.setAttribute('aria-label',title.textContent);
     const citations=workspaceEvidence(message),isResearch=message?.meta?.route_mode==='research';
     if(mode==='sources')content.append(researchOverview(citations,isResearch));
@@ -162,17 +167,18 @@ export function createWorkspace(doc) {
     }
   });
   return{
-    openView(view){if(!['sources','web','output'].includes(view))return;mode=view;raw=false;setOpen(true,{focus:true});},
+    closeBrowser(){if(mode==='browser'&&!panel.hidden)close();},
+    openView(view){if(!['sources','web','output','browser'].includes(view))return;mode=view;raw=false;if(view==='browser'){expanded=false;root.classList.remove('ws-expanded');}setOpen(true,{focus:true});if(view==='browser')panel.querySelector('[data-nb-key=address]')?.focus();},
     sync(id,messages){
       const changed=thread!==id;
-      if(changed){if(thread!=null)setOpen(false);thread=id;message=null;pending=null;dismissed=null;selected=0;raw=false;mode='sources';}
+      if(changed){browser.reset();if(thread!=null)setOpen(false);thread=id;message=null;pending=null;dismissed=null;selected=0;raw=false;mode='sources';}
       const latest=[...(messages||[])].reverse().find(m=>m.role==='assistant')||null;
       pending=latest&&!workspaceMode(latest)?latest:null;
       const eligible=[...(messages||[])].reverse().find(m=>workspaceMode(m))||null;
-      if(message?.id!==eligible?.id){selected=0;raw=false;mode=workspaceMode(eligible)||'sources';}
+      if(message?.id!==eligible?.id){selected=0;raw=false;if(mode!=='browser')mode=workspaceMode(eligible)||'sources';}
       message=eligible;
       render();
     },
-    present(answer){const next=workspaceMode(answer);if(!next)return;message=answer;pending=null;mode=next;selected=0;raw=false;if(auto&&dismissed!==answer.id)setOpen(true);else render();}
+    present(answer){const next=workspaceMode(answer);if(!next)return;message=answer;pending=null;if(mode==='browser'&&!panel.hidden){render();return;}mode=next;selected=0;raw=false;if(auto&&dismissed!==answer.id)setOpen(true);else render();}
   };
 }

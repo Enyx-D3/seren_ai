@@ -829,7 +829,7 @@ async function boot() {
   for (const b of document.querySelectorAll('[data-theme-set]')) b.onclick = () => { state.theme = b.dataset.themeSet; localStorage.setItem('seren-theme', state.theme); applyTheme(); };
   $('openNavBtn').onclick = openDrawer;
   $('closeNavBtn').onclick = $('scrim').onclick = closeDrawer;
-  $('railNew').onclick = () => $('newBtn').click();
+  $('railNew').onclick = () => { workspace.closeBrowser(); $('newBtn').click(); };
   $('railHistory').onclick = () => $('app').classList.contains('nav-open') ? closeDrawer() : openDrawer();
   $('railSearch').onclick = () => {
     openDrawer();
@@ -845,7 +845,7 @@ async function boot() {
   };
   $('railSettings').onclick = () => $('settingsBtnTop').click();
   $('railSources').onclick = () => workspace.openView('sources');
-  $('railWeb').onclick = () => workspace.openView('web');
+  $('railWeb').onclick = () => workspace.openView('browser');
   $('railOutput').onclick = () => workspace.openView('output');
   document.addEventListener('keydown', e => { if(e.key==='Escape' && $('app').classList.contains('nav-open')) { closeDrawer(); if(matchMedia('(min-width:900px)').matches) $('railHistory').focus(); else $('openNavBtn').focus(); } });
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') void exactSpiral.flush().catch(() => {}); });

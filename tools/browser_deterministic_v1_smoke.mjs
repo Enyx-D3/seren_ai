@@ -102,6 +102,42 @@ try {
   assert.equal(await page.locator('#liveWorkspace').getByRole('link',{name:'Open original website'}).getAttribute('href'), 'https://example.org/economy');
   await page.locator('#liveWorkspace').getByRole('button',{name:'Close',exact:true}).click();
   await page.locator('#liveWorkspace').waitFor({state:'hidden'});
+  // Native browser UI shell: real navigation and source view, no remote renderer claims.
+  await page.locator('#railWeb').click();
+  await page.locator('.nb-shell').waitFor({state:'visible'});
+  assert.equal(await page.locator('#main').isHidden(),true);
+  assert.equal(await page.locator('#navRail').isVisible(),true);
+  assert.equal(await page.locator('.nb-page h2').innerText(),'Economic release');
+  assert.match(await page.locator('.nb-status').innerText(),/Native rendering engine not connected/);
+  await snapshot('07-native-browser-intelligence');
+  await page.getByRole('button',{name:'New browser tab'}).click();
+  assert.equal(await page.locator('.nb-tab').count(),2);
+  const address=page.getByRole('textbox',{name:'Website address'});
+  await address.fill('example.org/economy');
+  await address.press('Enter');
+  assert.equal(await page.locator('.nb-page h2').innerText(),'Economic release');
+  await page.getByRole('button',{name:'Back',exact:true}).click();
+  assert.equal(await page.locator('.nb-page h2').innerText(),'Explore a source');
+  await page.getByRole('button',{name:'Forward',exact:true}).click();
+  assert.equal(await page.locator('.nb-page h2').innerText(),'Economic release');
+  await page.getByRole('button',{name:'Bookmark address'}).click();
+  assert.equal(await page.getByRole('button',{name:'Bookmark address'}).getAttribute('aria-pressed'),'true');
+  await address.fill('javascript:alert(1)');
+  await address.press('Enter');
+  assert.equal(await address.getAttribute('aria-invalid'),'true');
+  await address.fill('https://example.net/unknown');
+  await address.press('Enter');
+  assert.match(await page.locator('.nb-page').innerText(),/Native webpage rendering is not available/);
+  assert.equal(await page.locator('#liveWorkspace iframe').count(),0);
+  await page.getByRole('button',{name:'Close tab 2'}).click();
+  for(const view of ['Browser','Research','Intelligence']){
+    await page.getByRole('button',{name:view,exact:true}).click();
+    assert.equal(await page.getByRole('button',{name:view,exact:true}).getAttribute('aria-pressed'),'true');
+    assert.equal(await page.locator('.nb-intelligence').isVisible(),view!=='Browser');
+  }
+  assert.equal(await page.getByRole('button',{name:'Extract full page'}).isDisabled(),true);
+  await page.getByRole('button',{name:'Return to conversation'}).click();
+  assert.equal(await page.locator('#main').isVisible(),true);
   await page.locator('#documentFileInput').setInputFiles({ name: 'meeting-notes.txt', mimeType: 'text/plain', buffer: Buffer.from(source) });
   // setInputFiles dispatches change; it does not await the async File.text() handler.
   await page.waitForFunction(expected => document.getElementById('prompt').value === expected, source, { timeout: 10000 });
