@@ -2,7 +2,7 @@
    Scope: the whole site. Model weights (/models/*) are NEVER cached here —
    after ingest they live in OPFS/IndexedDB, so the SW keeps only code+fonts,
    letting an offline revisit of the page still boot and chat with cached models. */
-const CACHE = "seren7-shell-v66";
+const CACHE = "seren7-shell-v67";
 const CACHE_PREFIX = "seren7-shell-";
 
 const FONT_FILES = (() => {

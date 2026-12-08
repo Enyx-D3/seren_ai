@@ -53,17 +53,6 @@
     <div class="premium-brand"><svg width="31" height="20" viewBox="0 0 32 20" fill="none" aria-hidden="true"><path d="M16 10c-2.8-5-5.7-6.5-8.4-6.5a6.5 6.5 0 1 0 0 13c2.7 0 5.6-1.5 8.4-6.5Zm0 0c2.8-5 5.7-6.5 8.4-6.5a6.5 6.5 0 1 1 0 13c-2.7 0-5.6-1.5-8.4-6.5Z" fill="currentColor"/></svg><span>SEREN7 AI</span></div>
     <button class="premium-workspace-toggle" id="workspaceToggle" aria-label="Open workspace" aria-controls="liveWorkspace" aria-expanded="false"><span class="premium-indicator" aria-hidden="true"></span><span>Workspace</span><svg width="19" height="19" aria-hidden="true"><use href="#i-side"/></svg></button>
   </header>
-  <nav class="premium-rail" id="navRail" aria-label="Workspace navigation">
-    <button class="rail-btn" id="railNew" aria-label="New conversation" title="New conversation"><svg width="23" height="23" aria-hidden="true"><use href="#i-new"/></svg></button>
-    <button class="rail-btn" id="railHistory" aria-label="Conversation history" aria-controls="sidebar" aria-expanded="false" title="Conversation history"><svg width="23" height="23" aria-hidden="true"><use href="#i-side"/></svg></button>
-    <button class="rail-btn" id="railSearch" aria-label="Search conversations" title="Search conversations"><svg width="23" height="23" aria-hidden="true"><use href="#i-search"/></svg></button>
-    <span class="rail-divider"></span>
-    <button class="rail-btn" id="railSources" aria-label="Research sources" title="Research sources"><svg width="23" height="23" aria-hidden="true"><use href="#i-orbit"/></svg></button>
-    <button class="rail-btn" id="railWeb" aria-label="Web source preview" title="Web source preview"><svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><circle cx="12" cy="12" r="9"/><ellipse cx="12" cy="12" rx="4" ry="9"/><path d="M3 12h18"/></svg></button>
-    <button class="rail-btn" id="railOutput" aria-label="Document output" title="Document output"><svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="3" width="14" height="18" rx="3"/><path d="M8 8h8M8 12h8M8 16h5"/></svg></button>
-    <span class="rail-spacer"></span>
-    <button class="rail-btn" id="railSettings" aria-label="Settings" title="Settings"><svg width="23" height="23" aria-hidden="true"><use href="#i-gear"/></svg></button>
-  </nav>
 
   <aside class="sidebar" id="sidebar" aria-label="Threads and agents">
     <div class="side-top">
@@ -95,8 +84,7 @@
 
   <main class="main" id="main">
     <header class="topbar">
-      <button class="icon-btn hide-desktop" id="openNavBtn" aria-label="Open menu"><svg width="22" height="22"><use href="#i-menu"/></svg></button>
-      <button class="icon-btn hide-mobile" id="expandBtn" aria-label="Show sidebar" hidden><svg width="20" height="20"><use href="#i-side"/></svg></button>
+      <button class="icon-btn" id="openNavBtn" aria-label="Conversation history" aria-controls="sidebar" aria-expanded="false"><svg width="22" height="22"><use href="#i-menu"/></svg></button>
       <button class="model-btn" id="modelBtn" aria-haspopup="menu" aria-controls="modelMenu" aria-expanded="false">
         <span class="orb-slot" id="orbSlot"><span class="dot" aria-hidden="true"></span></span>
         <span class="model-name" id="modelName">Auto</span>
@@ -107,7 +95,7 @@
 
       <button class="icon-btn" id="settingsBtnTop" aria-label="Settings"><svg width="18" height="18"><use href="#i-gear"/></svg></button>
       <button class="icon-btn" id="shareBtn" aria-label="Copy conversation"><svg width="20" height="20"><use href="#i-share"/></svg></button>
-      <button class="icon-btn hide-desktop" id="newBtnTop" aria-label="New thread"><svg width="20" height="20"><use href="#i-new"/></svg></button>
+      <button class="icon-btn" id="newBtnTop" aria-label="New thread"><svg width="20" height="20"><use href="#i-new"/></svg></button>
       <div class="menu" id="modelMenu" role="menu" hidden></div>
     </header>
 
