@@ -94,6 +94,9 @@ try {
   await page.locator('#liveWorkspace').waitFor({state:'visible'});
   assert.match(await page.locator('#liveWorkspace').innerText(), /Economic release/);
   await page.locator('#liveWorkspace .ws-geometry').waitFor({state:'visible'});
+  await page.locator('.ws-activity summary').click();
+  assert.match(await page.locator('.ws-activity').innerText(),/Requesting general search/);
+  assert.match(await page.locator('.ws-activity').innerText(),/Source filtering complete · 1 sources/);
   assert.match(await page.locator('#liveWorkspace .ws-overview-rows').innerText(),/Not independently verified/);
   assert.equal(await page.locator('#liveWorkspace').getByRole('button',{name:'Data',exact:true}).isDisabled(),true);
   await snapshot('03-dark-research-sources');

@@ -11,42 +11,62 @@ const md = value => clean(value).replace(/([\\\[\]()<>])/g, '\\$1');
 function safeUrl(url) {
   try {
     const parsed = new URL(url);
-    return parsed.protocol === 'https:' ? parsed.href.replace(/\(/g, '%28').replace(/\)/g, '%29') : null;
+    return parsed.protocol === 'https:' && !parsed.username && !parsed.password ? parsed.href.replace(/\(/g, '%28').replace(/\)/g, '%29') : null;
   } catch { return null; }
 }
 
 function normalizeResults(results, provider) {
-  return (Array.isArray(results) ? results : []).slice(0, MAX_RESULTS)
+  const seen = new Set();
+  return (Array.isArray(results) ? results : []).slice(0, 64)
+    .filter(result => result && typeof result === 'object')
     .map(result => ({
       title: clean(result.title).slice(0, 180),
       url: safeUrl(result.url),
       excerpt: clean(result.excerpt ?? result.description).slice(0, 1100),
       provider,
     }))
-    .filter(result => result.title && result.url && result.excerpt);
+    .filter(result => {
+      if (!result.title || !result.url || !result.excerpt || seen.has(result.url)) return false;
+      seen.add(result.url); return true;
+    }).slice(0, MAX_RESULTS);
 }
 
-async function fetchJson(fetchImpl, url, timeoutMs) {
+async function fetchJson(fetchImpl, url, timeoutMs, signal) {
+  if (signal?.aborted) throw new Error('Stopped');
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  const abort = () => controller.abort();
+  signal?.addEventListener('abort', abort, { once: true });
+  const timer = setTimeout(abort, timeoutMs);
   try {
     const response = await fetchImpl(url, { signal: controller.signal, headers: { Accept: 'application/json' } });
     if (!response.ok) throw new Error('HTTP ' + response.status);
     return await response.json();
-  } finally { clearTimeout(timer); }
+  } finally { clearTimeout(timer); signal?.removeEventListener('abort', abort); }
 }
 
-export async function researchWeb(question, { fetchImpl = fetch, baseUrl = '/api/research' } = {}) {
+export async function researchWeb(question, { fetchImpl = fetch, baseUrl = '/api/research', signal, onActivity } = {}) {
   const query = clean(question);
   if (!query || query.length > MAX_QUERY) throw new Error('Enter a research question of 1–400 characters.');
+  const check = () => { if (signal?.aborted) throw new Error('Stopped'); };
+  const emit = (stage, count) => {
+    check();
+    if (onActivity) { try { onActivity({ stage, ...(count === undefined ? {} : { count }) }); } catch { /* presentation cannot change research results */ } }
+    check();
+  };
+  check();
   let results = [], provider = '', warning = '';
   try {
+    emit('general_request');
     const api = new URL(baseUrl, 'https://seren.invalid');
     api.searchParams.set('q', query);
-    const json = await fetchJson(fetchImpl, baseUrl.startsWith('/') ? api.pathname + api.search : api.href, 10000);
-    results = normalizeResults(json.results, 'Brave Search');
+    const json = await fetchJson(fetchImpl, baseUrl.startsWith('/') ? api.pathname + api.search : api.href, 10000, signal);
+    check();
+    results = normalizeResults(json?.results, 'Brave Search');
+    emit('general_response', results.length);
     if (results.length) provider = 'Brave Search';
   } catch {
+    check();
+    emit('general_unavailable');
     warning = 'General web search is not configured or unavailable; showing encyclopedic sources only.';
   }
   if (!results.length) {
@@ -62,14 +82,19 @@ export async function researchWeb(question, { fetchImpl = fetch, baseUrl = '/api
     url.searchParams.set('format', 'json');
     url.searchParams.set('origin', '*');
     try {
-      const json = await fetchJson(fetchImpl, url.href, 10000);
-      const pages = Object.values(json.query?.pages || {}).sort((a, b) => (a.index || 99) - (b.index || 99));
+      emit('wiki_request');
+      const json = await fetchJson(fetchImpl, url.href, 10000, signal);
+      check();
+      const pages = Object.values(json?.query?.pages || {}).filter(page => page && typeof page === 'object').sort((a, b) => (a.index || 99) - (b.index || 99));
       results = normalizeResults(pages.map(page => ({
         title: page.title, url: page.fullurl, excerpt: page.extract,
       })), 'Wikipedia');
       provider = 'Wikipedia';
+      emit('wiki_response', results.length);
       if (!warning) warning = 'General web search returned no usable results; showing encyclopedic sources only.';
     } catch (error) {
+      check();
+      emit('wiki_unavailable');
       return {
         status: 'unavailable', via: 'Search unavailable', sourceCount: 0, evidence: [],
         text: '## Smart Research — search unavailable\n\nCould not retrieve live sources. ' +
@@ -78,6 +103,7 @@ export async function researchWeb(question, { fetchImpl = fetch, baseUrl = '/api
       };
     }
   }
+  emit('evidence_ready', results.length);
   if (!results.length) return {
     status: 'no_results', via: provider || 'Web search', sourceCount: 0, evidence: [],
     text: `## Smart Research — no evidence found\n\nNo usable live source excerpts were returned. ` +

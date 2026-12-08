@@ -48,3 +48,7 @@ Owner requested a live GitHub Pages URL from the integration branch. Successful 
 
 ## UI-first scope directive (2026-12-08)
 Owner requested UI only first. See [UI-only phase](SEREN7_UI_ONLY_PLAN.md) and [UI baseline audit](SEREN7_UI_BASELINE_AUDIT.md). Freeze research, writer, browser backend and external repo work. CP004 candidate archived, restore last verified UI baseline by forward commit. Preserve original checkpoint numbers and separately track scoped UI acceptance; no whole-product checkpoint promotion from UI-only results.
+
+
+## Functional phase authorization — 2026-12-08
+Owner approved existing premium UI and requested functional development. UI baseline 98f8a1ec2ded81aed302faaf088974d39c57fe0f verified in run 48043519025. Supersede UI-only freeze for research/writer/controller functional work; preserve visual appearance. Local test before source promotion; full app CI remains mandatory. See SEREN7_FUNCTIONAL_BASELINE.md. Reuse existing source, no imported unspecified repos or protected-branch merge. Native renderer and background browser are not enabled by this correction. Continue original WS checkpoints with explicit deferred gates; CP004.1 is first bounded research correction, not acceptance of all CP004 requirements.
