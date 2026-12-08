@@ -22,6 +22,7 @@ jobs:
       - run: npm run test:deterministic:v1
       - run: node tools/workspace_selftest.mjs
       - run: node tools/research_activity_selftest.mjs
+      - run: node tools/evidence_comparison_selftest.mjs
       - run: npm run build:web
       - run: npx playwright install --with-deps chromium
       - name: Browser regression

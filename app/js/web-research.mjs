@@ -18,7 +18,7 @@ function safeUrl(url) {
 function normalizeResults(results, provider) {
   const seen = new Set();
   return (Array.isArray(results) ? results : []).slice(0, 64)
-    .filter(result => result && typeof result === 'object')
+    .filter(result => result && typeof result === 'object' && typeof result.title === 'string' && typeof result.url === 'string' && typeof (result.excerpt ?? result.description) === 'string')
     .map(result => ({
       title: clean(result.title).slice(0, 180),
       url: safeUrl(result.url),

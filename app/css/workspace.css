@@ -189,3 +189,6 @@
 /* WS-CP002.11: keep the navigation rail; remove the global brand header. */
 .main .topbar #workspaceToggle[aria-expanded="true"]{background:var(--premium-active);color:var(--premium-accent)}
 .main .topbar #workspaceToggle{flex:none}
+
+/* WS-CP004.2: evidence comparison uses the existing workspace palette. */
+.ws-compare{margin:0 0 12px}.ws-compare .ws-card-actions{margin-top:12px;align-items:stretch}.ws-compare label{flex:1;min-width:min(100%,140px);font-size:12px}.ws-compare select{display:block;width:100%;max-width:100%;margin:5px 0;padding:7px;border:1px solid var(--premium-border);border-radius:7px;background:var(--ws-base);color:var(--ws-text);font:inherit}.ws-compare-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,190px),1fr));gap:8px}.ws-compare-grid .ws-card{min-width:0;margin:0;padding:12px}.ws-comparison-result{color:var(--ws-text)}

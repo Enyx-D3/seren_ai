@@ -14,6 +14,27 @@ export function workspaceEvidence(message) {
   if(message?.meta?.route_mode === 'research') return items.filter(s=>s && typeof s.title==='string' && typeof s.excerpt==='string').map((s,i)=>({title:s.title,excerpt:s.excerpt,provider:String(s.provider||'Web'),url:sourceUrl(s.url),sourceIndex:Number.isInteger(s.sourceIndex)?s.sourceIndex:i+1}));
   return items.filter(s=>s && typeof s.text==='string' && Number.isInteger(s.line) && s.line>0).map(s=>({text:s.text,line:s.line,offset:s.offset}));
 }
+// Compare retrieved text, not factual agreement or source independence.
+export function compareEvidence(left,right) {
+  const normalize = s => String(s??'').normalize('NFKC').toLowerCase().replace(/\s+/g,' ').trim();
+  const tokens = s => new Set(normalize(s).match(/[\p{L}\p{N}]+/gu)||[]);
+  const a=tokens(left?.excerpt),b=tokens(right?.excerpt);
+  const shared=[...a].filter(t=>b.has(t)).sort();
+  const union=new Set([...a,...b]).size;
+  const host=s=>{const u=sourceUrl(s?.url);return u?new URL(u).hostname:null;};
+  const lh=host(left),rh=host(right);
+  return {sameExcerpt:!!normalize(left?.excerpt)&&normalize(left?.excerpt)===normalize(right?.excerpt),
+    sameHost:lh&&rh?lh===rh:null,sharedTerms:shared.slice(0,30),sharedCount:shared.length,
+    unionCount:union,overlapPercent:union?Math.round(100*shared.length/union):null};
+}
+export function evidenceReceipt(citations) {
+  const sources=(Array.isArray(citations)?citations:[]).slice(0,8).map(s=>({
+    sourceIndex:s.sourceIndex,title:s.title,url:sourceUrl(s.url),provider:s.provider,excerpt:s.excerpt
+  }));
+  const hosts=[...new Set(sources.map(s=>s.url?new URL(s.url).hostname:null).filter(Boolean))].sort();
+  return {format:'seren7-retrieved-evidence-v1',verification:'not_independently_verified',sourceCount:sources.length,
+    distinctHosts:hosts,scope:'stored provider excerpts, not full webpages',sources};
+}
 export function researchActivity(message) {
   const labels = {general_request:'Requesting general search',general_response:'General search returned usable excerpts',general_unavailable:'General search unavailable',wiki_request:'Requesting Wikipedia fallback',wiki_response:'Wikipedia returned usable excerpts',wiki_unavailable:'Wikipedia unavailable',evidence_ready:'Source filtering complete'};
   const events = Array.isArray(message?.meta?.research_activity) ? message.meta.research_activity : [];
@@ -124,6 +145,31 @@ export function createWorkspace(doc) {
       content.append(timeline);
     }
     if(mode==='sources')content.append(researchOverview(citations,isResearch));
+    if(mode==='sources'&&isResearch&&citations.length){
+      const evidence=el('details',null,'ws-evidence ws-compare');
+      const receiptData=evidenceReceipt(citations);
+      evidence.append(el('summary','Compare & export evidence'),el('p',receiptData.sourceCount+' retrieved excerpts · '+receiptData.distinctHosts.length+' distinct hostnames. Hostnames do not establish independence.','ws-note'));
+      const save=button('Download evidence JSON',()=>{
+        const url=win.URL.createObjectURL(new win.Blob([JSON.stringify(receiptData,null,2)+'\n'],{type:'application/json'}));
+        const a=el('a');a.href=url;a.download='seren7-retrieved-evidence.json';a.click();win.setTimeout(()=>win.URL.revokeObjectURL(url),1000);
+      },'export-evidence');evidence.append(save);
+      if(citations.length>1){
+        const choices=el('div',null,'ws-card-actions');
+        const select=(label,initial)=>{const wrapper=el('label',label+' '),input=el('select');input.setAttribute('aria-label',label);
+          citations.forEach((s,i)=>{const o=el('option','Source '+s.sourceIndex+' — '+s.title);o.value=String(i);input.append(o);});input.value=String(initial);wrapper.append(input);choices.append(wrapper);return input;};
+        const a=select('First source',0),b=select('Second source',1),result=el('div',null,'ws-comparison-result');
+        function compare(){result.replaceChildren();const left=citations[Number(a.value)],right=citations[Number(b.value)];
+          if(left===right){result.append(el('p','Choose two different sources.'));return;}
+          const report=compareEvidence(left,right);
+          result.append(el('p',(report.overlapPercent===null?'No comparable terms':report.overlapPercent+'% unique-term overlap')+' · '+(report.sameExcerpt?'Same normalized excerpt':'Different normalized excerpts')+' · '+(report.sameHost===null?'Hostname unavailable':report.sameHost?'Same hostname':'Different hostnames')),
+            el('p','Text overlap is not agreement, accuracy, or independent confirmation.','ws-note'));
+          if(report.sharedCount)result.append(el('p','Shared terms ('+report.sharedCount+'): '+report.sharedTerms.join(', ')));
+          const grid=el('div',null,'ws-compare-grid');for(const source of [left,right]){const card=el('article',null,'ws-card');card.append(el('small','SOURCE '+source.sourceIndex+' · '+source.provider),el('h3',source.title),el('p',source.excerpt));if(source.url)card.append(link(source.url));grid.append(card);}result.append(grid);
+        }
+        a.onchange=b.onchange=compare;evidence.append(choices,result);compare();
+      }else evidence.append(el('p','Retrieve at least two sources for pairwise comparison.','ws-note'));
+      content.append(evidence);
+    }
     if(!message){
       const empty=el('div',null,'ws-empty');empty.append(el('span','◉','ws-empty-orbit'),el('h3',pending?'Waiting for a result':'Your workspace is ready'),el('p',pending?'The engine has not returned a completed result.':'Run Smart Research, Perfect Summaries or Professional Reports to see the actual result here.'));content.append(empty);
     }else if(mode==='output'){

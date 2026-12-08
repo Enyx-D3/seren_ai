@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { existsSync } from 'node:fs';
-import { mkdir, writeFile } from 'node:fs/promises';
+import { mkdir, writeFile, readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { chromium } from 'playwright';
 
@@ -21,7 +21,7 @@ async function snapshot(name){
 }
 await page.route('**/api/research?*', route => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({
   provider: 'Brave Search', results: [{ title: 'Economic release', url: 'https://example.org/economy',
-    excerpt: 'The example index changed from 2.1% to 2.3% in the reporting period.' }],
+    excerpt: 'The example index changed from 2.1% to 2.3% in the reporting period.' }, {title:'Second release',url:'https://example.net/second',excerpt:'The example index changed from 2.1% to 2.5% in the reporting period.'}],
 }) }));
 const modelRequests = [];
 page.on('request', request => {
@@ -96,11 +96,28 @@ try {
   await page.locator('#liveWorkspace .ws-geometry').waitFor({state:'visible'});
   await page.locator('.ws-activity summary').click();
   assert.match(await page.locator('.ws-activity').innerText(),/Requesting general search/);
-  assert.match(await page.locator('.ws-activity').innerText(),/Source filtering complete · 1 sources/);
+  assert.match(await page.locator('.ws-activity').innerText(),/Source filtering complete · 2 sources/);
   assert.match(await page.locator('#liveWorkspace .ws-overview-rows').innerText(),/Not independently verified/);
   assert.equal(await page.locator('#liveWorkspace').getByRole('button',{name:'Data',exact:true}).isDisabled(),true);
   await snapshot('03-dark-research-sources');
-  await page.locator('#liveWorkspace').getByRole('button',{name:'Preview source'}).click();
+  await page.locator('.ws-compare summary').click();
+  assert.equal(await page.locator('.ws-compare-grid .ws-card').count(),2);
+  assert.match(await page.locator('.ws-comparison-result').innerText(),/unique-term overlap/);
+  assert.match(await page.locator('.ws-comparison-result').innerText(),/not agreement/);
+  await page.getByLabel('Second source',{exact:true}).selectOption('0');
+  assert.match(await page.locator('.ws-comparison-result').innerText(),/Choose two different sources/);
+  await page.getByLabel('Second source',{exact:true}).selectOption('1');
+  const downloaded=page.waitForEvent('download');
+  await page.getByRole('button',{name:'Download evidence JSON'}).click();
+  const evidenceDownload=await downloaded;
+  const evidenceData=JSON.parse(await readFile(await evidenceDownload.path(),'utf8'));
+  assert.equal(evidenceData.sourceCount,2);
+  assert.deepEqual(evidenceData.distinctHosts,['example.net','example.org']);
+  assert.equal(evidenceData.verification,'not_independently_verified');
+  assert.equal(evidenceData.sources[0].excerpt,'The example index changed from 2.1% to 2.3% in the reporting period.');
+  await snapshot('08-evidence-comparison');
+  await page.locator('.ws-compare summary').click();
+  await page.locator('#liveWorkspace').getByRole('button',{name:'Preview source'}).first().click();
   assert.match(await page.locator('#liveWorkspace').innerText(), /NOT A LIVE EMBED/);
   assert.equal(await page.locator('#liveWorkspace').getByRole('link',{name:'Open original website'}).getAttribute('href'), 'https://example.org/economy');
   await page.locator('#liveWorkspace').getByRole('button',{name:'Close',exact:true}).click();
