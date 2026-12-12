@@ -33,7 +33,7 @@ async def main():
                     receipt['navigations'].append(result)
                     print(json.dumps(result,ensure_ascii=True),flush=True)
                     check(op+' '+expected+' actual successful HTTPS response',result.get('state')=='loaded' and 200<=result.get('httpStatus',0)<300 and result.get('url')==expected)
-                    check(op+' '+expected+' expected rendered DOM', 'Example Domain' in result.get('title','') and 'Example Domain' in result.get('text','') and len(result['text'])>50)
+                    check(op+' '+expected+' expected rendered DOM', 'Example Domain' in result.get('title','') and 'documentation examples' in result.get('text','').lower() and 'without needing permission' in result.get('text','').lower() and len(result['text'])>50)
                     snap = await host.execute({'op':'snapshot','tab':tab})
                     check(op+' '+expected+' exact current receipt',snap==result)
                     path=OUT/(str(len(receipt['navigations']))+'-'+op+'.png')

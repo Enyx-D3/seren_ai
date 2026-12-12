@@ -25,7 +25,7 @@ jobs:
       - name: Verify exact candidate hashes
         run: |
           echo '7857669f67ed90ad6863cce1278abc2c256b81bac9cb838b48495487c111598b  browser_host.py' | sha256sum -c -
-          git hash-object live_navigation_test.py | grep -x 0b0da6bd37df0d45dcefb31c52322f3699900b88
+          git hash-object live_navigation_test.py | grep -x da37322490d0bbca36ce7b8f9fce087f8fee79b6
       - name: Actual public HTTPS navigation
         run: python live_navigation_test.py
       - name: Publish raw canary receipts
