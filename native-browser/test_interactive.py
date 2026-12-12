@@ -11,6 +11,12 @@ async def main():
     def check(name,p):assert p,name;checks.append(name);print('PASS',name,flush=True)
     async def fetch(url,kind):
         calls.append((url,kind))
+        if url.endswith('/redirect'):
+            return 302,{'location':'https://example.com/redirect2'},b''
+        if url.endswith('/redirect2'):
+            return 301,{'location':'/second'},b''
+        if url.endswith('/unsafe-redirect'):
+            return 302,{'location':'https://127.0.0.1/'},b''
         if url.endswith('/style.css'):return 200,{'content-type':'text/css'},b'body {font-family:sans-serif} button {padding:10px}'
         if url.endswith('/second'):return 200,{'content-type':'text/html'},b'<title>Second</title><h1>Second document</h1>'
         return 200,{'content-type':'text/html'},HTML
@@ -54,6 +60,12 @@ async def main():
         await send('evaluate',status=400);check('arbitrary code denied',True)
         await send('click',x=960,y=0,status=400);check('out of viewport rejected',True)
         d,_=await send('close',tab='2');check('close native tab',d['state']=='closed')
+        d,_=await send('navigate',url='https://example.org/redirect')
+        check('safe redirect reaches actual final Chromium origin',d['url']=='https://example.com/second' and d['title']=='Second')
+        check('each redirect fetched exactly once',calls.count(('https://example.org/redirect','document'))==1 and calls.count(('https://example.com/redirect2','document'))==1 and calls.count(('https://example.com/second','document'))==1)
+        before=len(calls)
+        d,_=await send('navigate',url='https://example.org/unsafe-redirect',status=502)
+        check('unsafe redirect rejected before destination request',d['error']=='redirect_address_denied' and len(calls)==before+1)
         r=await c.post('/api/browser/end',headers=headers,cookies=cookie);check('session explicit close',r.status==200)
         await send('snapshot',status=410);check('expired session cannot snapshot',True)
     print('TOTAL',len(checks))

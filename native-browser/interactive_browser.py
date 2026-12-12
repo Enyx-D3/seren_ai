@@ -3,16 +3,18 @@ import asyncio
 import base64
 import secrets
 import time
-from urllib.parse import urlsplit
+from urllib.parse import urlsplit, urljoin
 import aiohttp
 from aiohttp import web
-from playwright.async_api import async_playwright
+from playwright.async_api import async_playwright, Error as BrowserError
 from public_document import public_url, resolve_public, PinnedResolver
 
 COOKIE = '__Host-seren-browser'
 MAX_TABS = 2
 IDLE = 180
 LIFE = 600
+REDIRECTS = frozenset((301,302,303,307,308))
+MAX_DOCUMENT_REDIRECTS = 4
 RESOURCE_TYPES = frozenset(('document','stylesheet','script','image','font','xhr','fetch'))
 
 async def guarded_get(url, kind):
@@ -24,13 +26,12 @@ async def guarded_get(url, kind):
             timeout=aiohttp.ClientTimeout(total=8,connect=4,sock_read=4)) as client:
         async with client.get(url,allow_redirects=False,headers={'Accept-Encoding':'identity','User-Agent':'Seren7-PublicBrowser/1.0'}) as r:
             headers = {k.lower():v for k,v in r.headers.items() if k.lower() in ('content-type','content-security-policy','x-content-type-options','location','cross-origin-resource-policy','access-control-allow-origin','cache-control')}
-            if r.status in (301,302,303,307,308):
-                # A redirect is only allowed after validation; Chromium still has no direct egress.
-                from urllib.parse import urljoin
-                headers['location'] = public_url(urljoin(url,headers.get('location','')))
+            if r.status in REDIRECTS:
                 return r.status,headers,b''
-            if r.status!=200 or r.headers.get('Content-Encoding','identity').lower()!='identity':
-                raise ValueError('unsupported_response')
+            if r.status!=200:
+                raise ValueError('upstream_http_'+str(r.status))
+            if r.headers.get('Content-Encoding','identity').lower()!='identity':
+                raise ValueError('unsupported_encoding')
             mime=r.content_type
             if kind=='document' and mime not in ('text/html','application/xhtml+xml'):
                 raise ValueError('html_only')
@@ -49,12 +50,47 @@ async def guarded_get(url, kind):
             headers.pop('location',None)
             return r.status,headers,bytes(body)
 
+# Only the pinned server fetcher follows a redirect. Chromium never receives a 3xx
+# response or gains direct egress. Preserve the final document's real origin.
+async def document_chain(raw, fetch):
+    url=public_url(raw); seen=set()
+    for hop in range(MAX_DOCUMENT_REDIRECTS+1):
+        if url in seen:raise ValueError('redirect_loop')
+        seen.add(url)
+        status,headers,body=await fetch(url,'document')
+        if status not in REDIRECTS:return url,status,headers,body
+        if hop==MAX_DOCUMENT_REDIRECTS:raise ValueError('redirect_limit')
+        location=headers.get('location')
+        if not location:raise ValueError('redirect_missing_location')
+        try:url=public_url(urljoin(url,location))
+        except (ValueError,TypeError):raise ValueError('redirect_address_denied') from None
+    raise ValueError('redirect_limit')
+
+
+def safe_error(exc):
+    # Only stable error codes, never URLs, query strings or remote content.
+    if isinstance(exc,asyncio.TimeoutError):return 'navigation_timeout'
+    if isinstance(exc,ValueError):
+        code=str(exc)
+        if code in {'redirect_loop','redirect_limit','redirect_missing_location','redirect_address_denied',
+                    'redirect_unsupported','html_only','unsupported_encoding','response_limit','traffic_budget',
+                    'session_budget_exhausted','navigation_budget','nonpublic_dns_answer','public_https_hostname_required',
+                    'invalid_address','ip_literals_denied','dns_answer_limit','empty_dns_answer','tab_unavailable',
+                    'public_text_input_only','frame_size','request_denied','frame_denied','unmanaged_page','cross_site_active_content'}:
+            return code
+        if code.startswith('upstream_http_') and code[14:].isdigit() and 100<=int(code[14:])<=599:return code
+    if isinstance(exc,aiohttp.ClientConnectorCertificateError):return 'upstream_tls_failure'
+    if isinstance(exc,aiohttp.ClientError):return 'upstream_connection_failure'
+    if isinstance(exc,OSError):return 'upstream_connection_failure'
+    return 'navigation_or_render_failed'
+
 class Session:
     def __init__(self,fetcher,launcher=None):
         self.fetcher=fetcher; self.launcher=launcher; self.pages={}; self.top={}; self.status={}
         self.born=self.last=time.monotonic(); self.requests=0; self.bytes=0; self.actions=0; self.navs=0
         self.browser=self.context=self.pw=None; self.lock=asyncio.Lock(); self.opening=False
         self.active=False; self.deadline=0; self.op_requests=0; self.op_bytes=0
+        self.preloaded={}; self.redirect_target={}; self.document_error={}
     async def start(self):
         self.pw=await async_playwright().start()
         try:
@@ -68,31 +104,64 @@ class Session:
             await self.close();raise
     async def reject_popup(self,page):
         if not self.opening and page not in self.pages.values():await page.close()
+    async def budget_fetch(self,url,kind):
+        if not self.active or time.monotonic()>self.deadline:raise ValueError('request_denied')
+        if self.requests>=120 or self.op_requests>=30 or self.bytes>=16_000_000 or self.op_bytes>=4_000_000:raise ValueError('traffic_budget')
+        self.requests+=1;self.op_requests+=1
+        status,headers,body=await self.fetcher(url,kind)
+        if self.bytes+len(body)>16_000_000 or self.op_bytes+len(body)>4_000_000:raise ValueError('traffic_budget')
+        self.bytes+=len(body);self.op_bytes+=len(body)
+        return status,headers,body
     async def route(self,route):
-        r=route.request
+        r=route.request;page=None;main=False
         try:
             if not self.active or time.monotonic()>self.deadline or r.method!='GET' or r.resource_type not in RESOURCE_TYPES:
                 raise ValueError('request_denied')
-            url=public_url(r.url);page=r.frame.page
+            page=r.frame.page
             if page not in self.pages.values():raise ValueError('unmanaged_page')
+            main=r.resource_type=='document' and r.frame==page.main_frame
+            url=public_url(r.url)
             if r.resource_type=='document':
-                if r.frame!=page.main_frame:raise ValueError('frame_denied')
+                if not main:raise ValueError('frame_denied')
+                staged=self.preloaded.pop(page,None)
+                if staged and staged[0]==url:
+                    final,status,headers,body=staged
+                else:
+                    final,status,headers,body=await document_chain(url,self.budget_fetch)
+                if final!=url:
+                    # Do not give Chromium a redirect it could follow outside interception.
+                    self.preloaded[page]=(final,status,headers,body)
+                    self.redirect_target[page]=final
+                    await route.abort();return
                 self.top[page]=urlsplit(url).hostname
-            elif r.resource_type in ('script','xhr','fetch') and urlsplit(url).hostname!=self.top.get(page):
-                raise ValueError('cross_site_active_content')
-            if self.requests>=120 or self.op_requests>=30 or self.bytes>=16_000_000 or self.op_bytes>=4_000_000:raise ValueError('traffic_budget')
-            self.requests+=1;self.op_requests+=1
-            status,headers,body=await self.fetcher(url,r.resource_type)
-            if self.bytes+len(body)>16_000_000 or self.op_bytes+len(body)>4_000_000:raise ValueError('traffic_budget')
-            self.bytes+=len(body);self.op_bytes+=len(body)
-            if status in (301,302,303,307,308):
-                # Playwright may skip interception on redirect hops. Fail closed rather than bypass the pinned resolver.
-                raise ValueError('redirect_unsupported')
-            if r.resource_type=='document':self.status[page]=status
+                self.status[page]=status
+            else:
+                if r.resource_type in ('script','xhr','fetch') and urlsplit(url).hostname!=self.top.get(page):
+                    raise ValueError('cross_site_active_content')
+                status,headers,body=await self.budget_fetch(url,r.resource_type)
+                if status in REDIRECTS:raise ValueError('redirect_unsupported')
             await route.fulfill(status=status,headers=headers,body=body)
-        except Exception:
+        except Exception as exc:
+            if main and page is not None:self.document_error[page]=safe_error(exc)
             try:await route.abort()
             except Exception:pass
+    async def settle_navigation(self,page):
+        # Link/back/reload may initiate a redirect while Chromium processes an input.
+        # Re-enter through a fresh guarded navigation to the validated final origin.
+        for _ in range(MAX_DOCUMENT_REDIRECTS+1):
+            await page.wait_for_timeout(180)
+            target=self.redirect_target.pop(page,None)
+            if target:
+                try:await page.goto(target,wait_until='domcontentloaded',timeout=12000)
+                except BrowserError:
+                    if page in self.document_error:raise ValueError(self.document_error.pop(page)) from None
+                    if page not in self.redirect_target:raise
+                continue
+            if page in self.document_error:raise ValueError(self.document_error.pop(page))
+            await page.wait_for_load_state('domcontentloaded',timeout=4000)
+            if page in self.redirect_target or page in self.document_error:continue
+            return
+        raise ValueError('redirect_limit')
     async def close(self):
         if self.browser:
             try:await self.browser.close()
@@ -109,20 +178,28 @@ class Session:
         try:
             tab=cmd['tab'];op=cmd['op'];page=self.pages.get(tab)
             if op=='close':
-                if page:await page.close();self.pages.pop(tab,None);self.top.pop(page,None);self.status.pop(page,None)
+                if page:await page.close();self.pages.pop(tab,None);self.top.pop(page,None);self.status.pop(page,None);self.preloaded.pop(page,None);self.redirect_target.pop(page,None);self.document_error.pop(page,None)
                 return {'state':'closed','tab':tab}
             if not page:
                 if op!='navigate' or len(self.pages)>=MAX_TABS:raise ValueError('tab_unavailable')
                 self.opening=True
                 try:page=await self.context.new_page();self.pages[tab]=page
                 finally:self.opening=False
+            self.preloaded.pop(page,None);self.redirect_target.pop(page,None);self.document_error.pop(page,None)
             if op in ('navigate','back','forward','reload'):
                 if self.navs>=20:raise ValueError('navigation_budget')
                 self.navs+=1
-                if op=='navigate':await page.goto(cmd['url'],wait_until='domcontentloaded',timeout=12000)
-                elif op=='back':await page.go_back(wait_until='domcontentloaded',timeout=12000)
-                elif op=='forward':await page.go_forward(wait_until='domcontentloaded',timeout=12000)
-                else:await page.reload(wait_until='domcontentloaded',timeout=12000)
+                try:
+                    if op=='navigate':
+                        staged=await document_chain(cmd['url'],self.budget_fetch)
+                        self.preloaded[page]=staged
+                        await page.goto(staged[0],wait_until='domcontentloaded',timeout=12000)
+                    elif op=='back':await page.go_back(wait_until='domcontentloaded',timeout=12000)
+                    elif op=='forward':await page.go_forward(wait_until='domcontentloaded',timeout=12000)
+                    else:await page.reload(wait_until='domcontentloaded',timeout=12000)
+                except BrowserError:
+                    if page in self.document_error:raise ValueError(self.document_error.pop(page)) from None
+                    if page not in self.redirect_target:raise
             elif op=='click':await page.mouse.click(cmd['x'],cmd['y'])
             elif op=='scroll':await page.mouse.move(cmd['x'],cmd['y']);await page.mouse.wheel(0,cmd['dy'])
             elif op=='key':await page.keyboard.press(cmd['key'])
@@ -130,8 +207,7 @@ class Session:
                 allowed=await page.evaluate("""()=>{const e=document.activeElement;return !!e && (e.tagName==='TEXTAREA'||(e.tagName==='INPUT'&&['text','search','url','number'].includes(e.type))) && !/password|passcode|otp|token|secret|email|user(name)?|login/i.test((e.name||'')+' '+(e.id||'')+' '+(e.autocomplete||''))}""")
                 if not allowed:raise ValueError('public_text_input_only')
                 await page.keyboard.insert_text(cmd['text'])
-            await page.wait_for_timeout(180)
-            await page.wait_for_load_state('domcontentloaded',timeout=4000)
+            await self.settle_navigation(page)
             url=public_url(page.url)
             text=(await page.locator('body').inner_text(timeout=2500))[:100000]
             image=await page.screenshot(type='jpeg',quality=65,timeout=4000)
@@ -200,8 +276,9 @@ def install_interactive(app,origin,*,fetcher=guarded_get,launcher=None):
             try:result=await asyncio.wait_for(session.execute(cmd),25);response=reply(result)
             except (Exception,asyncio.CancelledError) as exc:
                 if isinstance(exc,asyncio.CancelledError):await dispose();raise
-                print('interactive_error '+type(exc).__name__,flush=True)
-                response=reply({'error':str(exc) if isinstance(exc,ValueError) else 'navigation_or_render_failed'},502)
+                code=safe_error(exc)
+                print('interactive_error '+code,flush=True)
+                response=reply({'error':code},502)
             if session:
                 response.set_cookie(COOKIE,token,secure=True,httponly=True,samesite='Strict',path='/',max_age=LIFE)
             return response
