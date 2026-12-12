@@ -1,0 +1,10 @@
+# Seren7 Phase 01 browser acceptance
+Status: candidate, not complete.
+
+Baseline: 382753409e62dfcef2d6d13dbdbdfa88e8c739c9. Existing Render pilot remains deployed while the candidate is tested. Local 60 security/API tests and 17 Chromium UI fixture tests passed. Controlled Chromium offline rendering, DOM and relative link extraction were exercised. Local renderer route navigation failed, so fetched HTML is rendered on about:blank with all requests denied. Do not claim live proof from fixtures.
+
+Implemented: public IPv4 HTTPS hostname-only document retrieval, DNS result validation and connection pinning, TLS validation, each redirect revalidation, 2 MB body cap, no cookies, single concurrent authenticated request; offline Chromium rendering with scripts/subresources disabled, real publisher link, direct Go, history, tabs, reload, stop on client, link navigation, captured evidence, exact extractive summary and export, optional browser speech recognition. Client key is in memory only. Original opens in user's local browser; in-app preview is read-only. Not all sites will permit or support document retrieval.
+
+Remaining gates: exact Docker live canary, full application regression, Render deployed authenticated end-to-end validation, true in-app interactive Original with publisher layout/native controls, actual mic/voice acceptance, dynamic websites, security isolation review and resource/performance tests. No disabling Chromium sandbox or TLS verification for production. Stop cancels client request; server bound by timeout. No paid resource changes.
+
+Master scope retained: Universal Magic Box and four destinations/five actions; Original/Intelligent browser; Magnetic System, semantic zoom, comparison/stillness; ISE and Visual ISE; local discovery and Forethought; Databox, Shadow Library, Live Notebook and authorized memory; PICO/Calculator Fabric; interactive presentations, TV/radio, casting, Seren7 Live; deterministic guidance/local models and day/night TinyWiki/PICO/LoRA cycle. Scope descriptions are proposed, not verified product features. Phase 01 does not remove later phases.

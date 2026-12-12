@@ -128,7 +128,7 @@ try {
   assert.equal(await page.locator('#main').isHidden(),true);
   assert.equal(await page.locator('#navRail').isVisible(),true);
   assert.equal(await page.locator('.nb-page h2').innerText(),'Economic release');
-  assert.match(await page.locator('.nb-status').innerText(),/Native rendering engine not connected/);
+  assert.match(await page.locator('.nb-status').innerText(),/Stored research excerpt/);
   await snapshot('07-native-browser-intelligence');
   await page.getByRole('button',{name:'New browser tab'}).click();
   assert.equal(await page.locator('.nb-tab').count(),2);
@@ -144,18 +144,18 @@ try {
   assert.equal(await page.getByRole('button',{name:'Bookmark address'}).getAttribute('aria-pressed'),'true');
   await address.fill('javascript:alert(1)');
   await address.press('Enter');
-  assert.equal(await address.getAttribute('aria-invalid'),'true');
+  assert.match(await page.locator('.nb-status').innerText(),/valid public HTTPS address/);
   await address.fill('https://example.net/unknown');
   await address.press('Enter');
-  assert.match(await page.locator('.nb-page').innerText(),/Native webpage rendering is not available/);
+  assert.match(await page.locator('.nb-page').innerText(),/No live document captured/);
   assert.equal(await page.locator('#liveWorkspace iframe').count(),0);
   await page.getByRole('button',{name:'Close tab 2'}).click();
-  for(const view of ['Browser','Research','Intelligence']){
+  for(const view of ['Original','Research','Intelligent']){
     await page.getByRole('button',{name:view,exact:true}).click();
     assert.equal(await page.getByRole('button',{name:view,exact:true}).getAttribute('aria-pressed'),'true');
-    assert.equal(await page.locator('.nb-intelligence').isVisible(),view!=='Browser');
+    assert.equal(await page.locator('.nb-intelligence').isVisible(),view!=='Original');
   }
-  assert.equal(await page.getByRole('button',{name:'Extract full page'}).isDisabled(),true);
+  assert.equal(await page.getByRole('button',{name:'Export page evidence'}).count(),0);
   await page.getByRole('button',{name:'Return to conversation'}).click();
   assert.equal(await page.locator('#main').isVisible(),true);
   await page.locator('#documentFileInput').setInputFiles({ name: 'meeting-notes.txt', mimeType: 'text/plain', buffer: Buffer.from(source) });

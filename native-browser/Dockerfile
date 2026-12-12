@@ -9,7 +9,7 @@ FROM mcr.microsoft.com/playwright/python:v1.57.0-noble
 WORKDIR /srv
 RUN pip install --no-cache-dir playwright==1.57.0 aiohttp==3.13.2
 COPY --from=webbuild /bundle /srv/app
-COPY native-browser/browser_host.py native-browser/pilot_service.py /srv/
+COPY native-browser/browser_host.py native-browser/pilot_service.py native-browser/public_document.py /srv/
 USER pwuser
 ENV PYTHONUNBUFFERED=1
 CMD ["python", "pilot_service.py"]
