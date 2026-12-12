@@ -1,0 +1,13 @@
+services:
+  - type: web
+    name: seren7-native-browser-pilot
+    runtime: docker
+    plan: free
+    branch: test/seren7-nb-cp0083-render-pilot
+    dockerfilePath: ./native-browser/Dockerfile
+    dockerContext: .
+    healthCheckPath: /health
+    autoDeployTrigger: off
+    envVars:
+      - key: SEREN_BROWSER_KEY
+        generateValue: true
