@@ -1,0 +1,36 @@
+name: NB-CP008.2 — Native browser live HTTPS canary
+on:
+  push:
+    branches: [test/seren7-nb-cp0082-live-navigation]
+permissions:
+  contents: read
+jobs:
+  live-navigation:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: native-browser
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install pinned Playwright and Chromium
+        run: |
+          python -m pip install playwright==1.57.0
+          python -m playwright install --with-deps chromium
+      - name: Verify exact candidate hashes
+        run: |
+          echo '7857669f67ed90ad6863cce1278abc2c256b81bac9cb838b48495487c111598b  browser_host.py' | sha256sum -c -
+          git hash-object live_navigation_test.py | grep -x 0b0da6bd37df0d45dcefb31c52322f3699900b88
+      - name: Actual public HTTPS navigation
+        run: python live_navigation_test.py
+      - name: Publish raw canary receipts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: nb-cp0082-live-receipts
+          path: native-browser/live-receipts/
+          if-no-files-found: warn
+          retention-days: 14
