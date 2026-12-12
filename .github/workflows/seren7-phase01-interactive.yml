@@ -1,0 +1,47 @@
+name: Phase 01 — internal interactive browser
+on:
+  push:
+    branches: [test/seren7-phase01-interactive, test/seren7-nb-cp0083-render-pilot]
+permissions:
+  contents: read
+jobs:
+  interactive:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Build deployment image
+        run: docker build -f native-browser/Dockerfile -t seren7-interactive .
+      - name: Existing API and security regression
+        run: docker run --rm -e PYTHONPATH=/srv -v "$PWD/native-browser/test_phase01.py:/tmp/test_phase01.py:ro" seren7-interactive python /tmp/test_phase01.py
+      - name: Keyless embedded UI regression
+        run: docker run --rm -v "$PWD:/repo:ro" seren7-interactive python /repo/tools/test_interactive_ui.py
+      - name: Native interactive browser regression with sandbox
+        run: |
+          curl -fsSL --max-time 30 https://raw.githubusercontent.com/microsoft/playwright/v1.57.0/utils/docker/seccomp_profile.json -o /tmp/playwright-seccomp.json
+          test "$(git hash-object /tmp/playwright-seccomp.json)" = fddc05fb520affb145404e6f6f647ca96af8087d
+          docker run --rm --security-opt seccomp=/tmp/playwright-seccomp.json -e PYTHONPATH=/srv -e SEREN_TEST_SANDBOX=1 -v "$PWD/native-browser/test_interactive.py:/tmp/test_interactive.py:ro" seren7-interactive python /tmp/test_interactive.py
+      - name: Existing live document retrieval regression
+        run: |
+          mkdir -p live-receipts
+          chmod 777 live-receipts
+          docker run --rm --security-opt seccomp=/tmp/playwright-seccomp.json -e PYTHONPATH=/srv -v "$PWD/native-browser/test_live_phase01.py:/tmp/test_live_phase01.py:ro" -v "$PWD/live-receipts:/srv/phase01-live-receipts" seren7-interactive python /tmp/test_live_phase01.py
+  app-core:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci
+      - run: npm run test:deterministic:v1
+      - run: node tools/workspace_selftest.mjs
+      - run: node tools/research_activity_selftest.mjs
+      - run: node tools/evidence_comparison_selftest.mjs
+      - run: npm run build:web

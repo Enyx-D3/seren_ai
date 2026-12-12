@@ -1,7 +1,7 @@
 name: Phase 01 — Browser document lenses candidate
 on:
   push:
-    branches: [test/seren7-phase01-document-lenses, test/seren7-nb-cp0083-render-pilot]
+    branches: [test/seren7-phase01-document-lenses]
 permissions:
   contents: read
 jobs:

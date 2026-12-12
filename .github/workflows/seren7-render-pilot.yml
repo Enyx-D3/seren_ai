@@ -1,7 +1,7 @@
 name: NB-CP008.3 — Render pilot build and API verification
 on:
   push:
-    branches: [test/seren7-nb-cp0083-render-pilot, test/seren7-phase01-document-lenses]
+    branches: [test/seren7-phase01-document-lenses]
 permissions:
   contents: read
 jobs:

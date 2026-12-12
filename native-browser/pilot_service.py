@@ -12,6 +12,7 @@ from aiohttp import web, ClientSession, ClientTimeout, ClientConnectorError
 from playwright.async_api import async_playwright
 from browser_host import BrowserHost, read_dom
 from public_document import public_url, fetch_document, MAX_BODY
+from interactive_browser import install_interactive
 
 
 async def render_document(document, requested, *, launcher=None):
@@ -151,6 +152,7 @@ def make_app(key, origin, static_root, capture_fn=capture, *, startup_canary=Fal
     async def index(request):
         return web.FileResponse(Path(static_root)/'index.html')
     app.router.add_get('/',index)
+    install_interactive(app,origin)
     app.router.add_static('/',static_root,show_index=False,follow_symlinks=False)
     return app
 
