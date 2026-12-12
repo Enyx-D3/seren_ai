@@ -1,0 +1,26 @@
+name: Phase 01 — search startup recheck
+on:
+  push:
+    branches: [test/seren7-phase01-search-recheck]
+permissions:
+  contents: read
+jobs:
+  search:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 7
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install playwright==1.57.0
+      - run: playwright install --with-deps chromium
+      - run: python tools/test_search_startup_recheck.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: seren7-search-recheck
+          path: search-receipts/
+          if-no-files-found: warn
