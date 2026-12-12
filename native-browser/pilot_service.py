@@ -2,12 +2,13 @@
 import asyncio
 import base64
 import hmac
+import json
 import os
 import time
 from pathlib import Path
 from email.message import Message
 from urllib.parse import urljoin
-from aiohttp import web
+from aiohttp import web, ClientSession, ClientTimeout, ClientConnectorError
 from playwright.async_api import async_playwright
 from browser_host import BrowserHost, read_dom
 from public_document import public_url, fetch_document, MAX_BODY
@@ -71,13 +72,52 @@ async def capture(url):
     return result
 
 
-def make_app(key, origin, static_root, capture_fn=capture):
+# One-shot deployment canary against Brain2's own public Seren7 site. The key
+# stays in this process; neither the public receipt nor logs include it.
+CANARY_URL='https://enyx-d3.github.io/seren_ai/'
+
+async def run_startup_canary(base_url,key,origin):
+    async with ClientSession(timeout=ClientTimeout(total=40),trust_env=False) as session:
+        for attempt in range(4):
+            try:
+                async with session.post(base_url+'/api/browser/capture',allow_redirects=False,
+                    headers={'Origin':origin,'Authorization':'Bearer '+key},json={'url':CANARY_URL}) as response:
+                    if response.status!=200:
+                        return {'status':'failed','apiHttpStatus':response.status}
+                    data=await response.json()
+                    if (data.get('state')!='loaded' or data.get('httpStatus')!=200 or data.get('requestedUrl')!=CANARY_URL
+                        or data.get('url')!=CANARY_URL or not isinstance(data.get('text'),str) or len(data['text'])<50
+                        or not isinstance(data.get('png'),str) or not data['png'].startswith('iVBORw0KGgo')):
+                        return {'status':'failed','reason':'invalid_capture_receipt'}
+                    return {'status':'passed','apiHttpStatus':200,'upstreamHttpStatus':200,
+                        'textLength':len(data['text']),'elapsedMs':data.get('elapsedMs')}
+            except ClientConnectorError:
+                if attempt<3:
+                    await asyncio.sleep(0.5)
+            except Exception as exc:
+                return {'status':'failed','reason':type(exc).__name__}
+    return {'status':'failed','reason':'local_service_unavailable'}
+
+
+def make_app(key, origin, static_root, capture_fn=capture, *, startup_canary=False, port=10000):
     if len(key)<32 or not origin.startswith('https://'):
         raise ValueError('pilot requires strong key and HTTPS origin')
     app=web.Application(client_max_size=4096)
-    lock=asyncio.Lock(); last=[0.0]
+    lock=asyncio.Lock(); last=[0.0]; canary={'status':'not_requested'}
+    if startup_canary:
+        async def lifecycle(app):
+            canary['status']='running'
+            async def run():
+                result=await run_startup_canary('http://127.0.0.1:'+str(port),key,origin)
+                canary.update(result)
+                print('SEREN7_STARTUP_CANARY '+json.dumps(result),flush=True)
+            task=asyncio.create_task(run())
+            yield
+            task.cancel()
+            await asyncio.gather(task,return_exceptions=True)
+        app.cleanup_ctx.append(lifecycle)
     async def health(request):
-        return web.json_response({'mode':'public-document','original':'local-browser-tab','scripts':False,'subresources':False},headers={'Cache-Control':'no-store'})
+        return web.json_response({'mode':'public-document','original':'local-browser-tab','scripts':False,'subresources':False,'startupCanary':dict(canary)},headers={'Cache-Control':'no-store'})
     async def render(request):
         def fail(status,error):
             return web.json_response({'error':error},status=status,headers={'Cache-Control':'no-store'})
@@ -92,7 +132,7 @@ def make_app(key, origin, static_root, capture_fn=capture):
             url=public_url(data['url'])
         except (ValueError,TypeError,KeyError):
             return fail(400,'public_https_address_required')
-        if lock.locked() or time.monotonic()-last[0]<2:
+        if lock.locked() or time.monotonic()-last[0]<0.25:
             return fail(429,'browser_busy_or_rate_limited')
         async with lock:
             last[0]=time.monotonic()
@@ -115,4 +155,6 @@ def make_app(key, origin, static_root, capture_fn=capture):
     return app
 
 if __name__=='__main__':
-    web.run_app(make_app(os.environ['SEREN_BROWSER_KEY'],os.environ['RENDER_EXTERNAL_URL'].rstrip('/'),'/srv/app'),host='0.0.0.0',port=int(os.environ.get('PORT','10000')),access_log=None)
+    port=int(os.environ.get('PORT','10000'))
+    web.run_app(make_app(os.environ['SEREN_BROWSER_KEY'],os.environ['RENDER_EXTERNAL_URL'].rstrip('/'),'/srv/app',
+        startup_canary=os.environ.get('SEREN_BROWSER_STARTUP_CANARY')=='1',port=port),host='0.0.0.0',port=port,access_log=None,handler_cancellation=True)

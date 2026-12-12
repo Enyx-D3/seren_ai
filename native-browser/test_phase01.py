@@ -6,7 +6,7 @@ from pathlib import Path
 from unittest.mock import patch
 from aiohttp.test_utils import TestClient, TestServer
 from public_document import public_url, public_ipv4, PinnedResolver, fetch_document, MAX_BODY
-from pilot_service import make_app
+from pilot_service import make_app, run_startup_canary, CANARY_URL
 
 count=0
 def check(label, predicate):
@@ -88,5 +88,17 @@ async def main():
             await request('rate limit',429,json=url,headers=headers)
             r=await client.get('/api/browser/health');check('health reports actual scope',r.status==200 and (await r.json())['mode']=='public-document')
             r=await client.get('/');check('static app',r.status==200 and 'Fixture' in await r.text())
+    async def canary_fixture(url):
+        calls.append(url)
+        return {'state':'loaded','requestedUrl':url,'url':url,'httpStatus':200,'text':'controlled deployment canary fixture '*3,'png':'iVBORw0KGgoAAAA','elapsedMs':12.5}
+    calls.clear()
+    with tempfile.TemporaryDirectory() as root:
+        Path(root,'index.html').write_text('<h1>Fixture</h1>')
+        async with TestClient(TestServer(make_app(key,origin,root,canary_fixture))) as client:
+            receipt=await run_startup_canary(str(client.make_url('/')).rstrip('/'),key,origin)
+            check('one-shot canary uses real authenticated HTTP API',receipt['status']=='passed' and calls==[CANARY_URL])
+            check('canary receipt contains no key or page text',key not in str(receipt) and 'controlled deployment' not in str(receipt))
+            denied=await run_startup_canary(str(client.make_url('/')).rstrip('/'),'wrong',origin)
+            check('canary cannot bypass authentication',denied=={'status':'failed','apiHttpStatus':401})
     print('TOTAL',count)
 asyncio.run(main())

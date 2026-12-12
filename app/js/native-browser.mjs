@@ -25,7 +25,7 @@ export function createNativeBrowser(doc,{close,orbit}) {
   async function capture(force=false){
     const e=entry(),requested=url();if(!e||!requested)return;
     if(!force&&e.capture){draw();return;}
-    cancel();if(pilotKey.length<32){error='Enter the pilot access key to load this page.';draw('access');return;}
+    cancel();if(force){delete e.capture;delete e.summary;}if(pilotKey.length<32){error='Enter the pilot access key to load this page.';draw('access');return;}
     const controller=new AbortController(),job={controller,e};pending=job;error='';draw();
     const timer=doc.defaultView.setTimeout(()=>controller.abort(),40000);
     try{
@@ -59,7 +59,7 @@ export function createNativeBrowser(doc,{close,orbit}) {
     const toolbar=el('form',null,'nb-toolbar');toolbar.setAttribute('aria-label','Browser address and navigation');const nav=el('div',null,'nb-nav');
     for(const [label,delta,key] of [['←',-1,'back'],['→',1,'forward']]){const b=button(label,()=>move(delta),key,current().index+delta<0||current().index+delta>=current().history.length);b.setAttribute('aria-label',key==='back'?'Back':'Forward');nav.append(b);}
     const refresh=button('↻',()=>capture(true),'refresh',!currentUrl||!!pending);refresh.setAttribute('aria-label','Reload live document');nav.append(refresh);
-    const input=el('input');input.type='text';input.inputMode='url';input.autocomplete='off';input.spellcheck=false;input.placeholder='Enter HTTPS address';input.value=draft??currentUrl;input.dataset.nbKey='address';input.setAttribute('aria-label','Website address');input.oninput=()=>{draft=input.value;};
+    const input=el('input');input.type='text';input.inputMode='url';input.autocomplete='off';input.spellcheck=false;input.placeholder='Enter HTTPS address';input.value=draft??currentUrl;input.dataset.nbKey='address';input.setAttribute('aria-label','Website address');input.setAttribute('aria-invalid',String(error.includes('valid public HTTPS address')));input.oninput=()=>{draft=input.value;};
     const go=el('button','Go','nb-btn');go.type='submit';const bookmark=button(saved.has(currentUrl)?'★':'☆',()=>{if(saved.has(currentUrl))saved.delete(currentUrl);else saved.add(currentUrl);draw('bookmark');},'bookmark',!currentUrl);bookmark.setAttribute('aria-label','Bookmark address');bookmark.setAttribute('aria-pressed',String(saved.has(currentUrl)));
     toolbar.append(nav,input,go,bookmark);toolbar.onsubmit=e=>{e.preventDefault();navigate(input.value);};
     const modes=el('div',null,'nb-modes');modes.setAttribute('role','group');modes.setAttribute('aria-label','Browser viewing modes');for(const [id,label] of [['browser','Original'],['intelligence','Intelligent'],['research','Research']]){const b=button(label,()=>mode(id),'view-'+id);b.setAttribute('aria-pressed',String(view===id));modes.append(b);}

@@ -1,7 +1,7 @@
 name: NB-CP008.3 — Render pilot build and API verification
 on:
   push:
-    branches: [test/seren7-nb-cp0083-render-pilot]
+    branches: [test/seren7-nb-cp0083-render-pilot, test/seren7-phase01-document-lenses]
 permissions:
   contents: read
 jobs:
@@ -16,7 +16,7 @@ jobs:
         run: docker build -f native-browser/Dockerfile -t seren7-browser-pilot .
       - name: API contract regression
         run: |
-          docker run --rm -e PYTHONPATH=/srv -v "$PWD/native-browser/test_pilot.py:/tmp/test_pilot.py:ro" seren7-browser-pilot python /tmp/test_pilot.py
+          docker run --rm -e PYTHONPATH=/srv -v "$PWD/native-browser/test_phase01.py:/tmp/test_phase01.py:ro" seren7-browser-pilot python /tmp/test_phase01.py
       - name: Actual service boot and unauthorized access rejection
         run: |
           docker run -d --name seren7-pilot -p 127.0.0.1:10000:10000 -e SEREN_BROWSER_KEY=fixture-only-not-a-production-key-123456789 -e RENDER_EXTERNAL_URL=https://pilot.example.org seren7-browser-pilot
@@ -28,7 +28,7 @@ jobs:
           done
           test "$ready" = 1
           curl -fsS http://127.0.0.1:10000/ | grep -q documentFileInput
-          curl -fsS http://127.0.0.1:10000/js/native-browser.mjs | grep -q 'Capture live page'
+          curl -fsS http://127.0.0.1:10000/js/native-browser.mjs | grep -q 'Connect and load'
           test "$(curl -sS -o /tmp/deny.json -w '%{http_code}' -H 'Origin: https://pilot.example.org' -H 'Content-Type: application/json' -d '{"url":"https://example.org/"}' http://127.0.0.1:10000/api/browser/capture)" = 401
           test "$(curl -sS -o /tmp/deny.json -w '%{http_code}' -H 'Origin: https://pilot.example.org' -H 'Authorization: Bearer fixture-only-not-a-production-key-123456789' -H 'Content-Type: application/json' -d '{"url":"https://127.0.0.1/"}' http://127.0.0.1:10000/api/browser/capture)" = 400
           echo 'Pilot HTTP startup and fail-closed API gates PASS'
