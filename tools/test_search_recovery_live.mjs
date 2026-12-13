@@ -41,11 +41,10 @@ try {
   await page.screenshot({path:out+'/02-recovery.png'});
   check('actual alternative provider returned sources',sourceCount>0&&providers.some(x=>x.status===200));
   check('correct attribution and no Google substitution',(await panel.innerText()).includes('not Google results')&&/Wikipedia|Brave Search/.test(await panel.innerText()));
-  const first=panel.locator('article').first;
+  const first=panel.locator('article').first();
   check('actual relevant result',/James Webb|Webb Space Telescope/i.test(await panel.innerText()));
-  const responsePromise=page.waitForResponse(r=>r.url()===origin+'/api/browser/interactive'&&r.request().method()==='POST',{timeout:45000});
-  await first.getByRole('button',{name:'Open source in Seren7'}).click();
-  const response=await responsePromise,d=await response.json();
+  const [response]=await Promise.all([page.waitForResponse(r=>r.url()===origin+'/api/browser/interactive'&&r.request().method()==='POST',{timeout:45000}),first.getByRole('button',{name:'Open source in Seren7'}).click()]);
+  const d=await response.json();
   await page.waitForFunction(()=>!document.querySelector('.nb-status').textContent.includes('Working in browser'));
   console.log('SOURCE_OPEN '+JSON.stringify({status:response.status(),httpStatus:d.httpStatus,error:d.error,title:d.title,url:d.url}));
   check('real source opens internally',response.ok()&&d.httpStatus===200&&await page.locator('.nb-live-frame').isVisible()&&await panel.count()===0);
