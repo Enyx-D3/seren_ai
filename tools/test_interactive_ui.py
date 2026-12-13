@@ -4,12 +4,14 @@ from pathlib import Path
 from playwright.sync_api import sync_playwright
 ROOT=Path(__file__).resolve().parents[1]
 writer=(ROOT/'app/js/deterministic-v1.mjs').read_text().replace('export function ','function ')
-source=(ROOT/'app/js/native-browser.mjs').read_text().split('\n',1)[1].replace('export function ','function ')
+source='\n'.join(line for line in (ROOT/'app/js/native-browser.mjs').read_text().splitlines() if not line.startswith('import ')).replace('export function ','function ')
+recovery=(ROOT/'app/js/search-recovery.mjs').read_text().replace('export function ','function ')
+research=(ROOT/'app/js/web-research.mjs').read_text().replace('export async function ','async function ')
 with sync_playwright() as p:
     b=p.chromium.launch(executable_path=os.getenv('SEREN_CHROMIUM') or None)
     page=b.new_page(viewport={'width':1200,'height':900})
     page.set_content('<main id="host"></main>')
-    page.add_script_tag(content=writer+'\n'+source+"""\nwindow.calls=[];window.fetch=async(path,options)=>{const d=options.body?JSON.parse(options.body):{};calls.push({path,d,credentials:options.credentials,headers:options.headers});if(path.endsWith('/end')||d.op==='close')return {ok:true,json:async()=>({state:'closed'})};return {ok:true,json:async()=>({state:'loaded',tab:d.tab,url:d.url||'https://example.org/',title:'Fixture title',text:'A real source receipt is a useful record. The current page has deterministic evidence. Another sentence gives supporting details.',jpeg:'/9j/AAAA',width:960,height:640,httpStatus:200})}};window.ui=createNativeBrowser(document,{close:()=>{},orbit:()=>document.createElement('div')});ui.render(document.getElementById('host'),[]);""")
+    page.add_script_tag(content=writer+'\n'+recovery+'\n'+research+'\n'+source+"""\nwindow.calls=[];window.researchCalls=[];window.fetch=async(path,options)=>{if(path.startsWith('/api/research')){researchCalls.push(path);return {ok:false,status:503}}if(path.startsWith('https://en.wikipedia.org/w/api.php')){researchCalls.push(path);return {ok:true,json:async()=>({query:{pages:{1:{title:'James Webb Space Telescope',fullurl:'https://en.wikipedia.org/wiki/James_Webb_Space_Telescope',extract:'Controlled encyclopedia excerpt.',index:1}}}})}}const d=options.body?JSON.parse(options.body):{};calls.push({path,d,credentials:options.credentials,headers:options.headers});if(d.op==='navigate'&&d.url.startsWith('https://www.google.com/search?'))return {ok:false,status:502,json:async()=>({error:'upstream_http_429'})};if(path.endsWith('/end')||d.op==='close')return {ok:true,json:async()=>({state:'closed'})};return {ok:true,json:async()=>({state:'loaded',tab:d.tab,url:d.url||'https://example.org/',title:'Fixture title',text:'A real source receipt is a useful record. The current page has deterministic evidence. Another sentence gives supporting details.',jpeg:'/9j/AAAA',width:960,height:640,httpStatus:200})}};window.ui=createNativeBrowser(document,{close:()=>{},orbit:()=>document.createElement('div')});ui.render(document.getElementById('host'),[]);""")
     checks=[]
     def check(name,condition):assert condition,name;checks.append(name);print('PASS',name)
     a=page.get_by_role('textbox',name='Website address');a.fill('example.org');page.get_by_role('button',name='Go',exact=True).click();page.wait_for_function("document.querySelector('.nb-status').textContent.includes('HTTP 200')")
@@ -29,4 +31,15 @@ with sync_playwright() as p:
     with page.expect_download() as d:page.get_by_role('button',name='Export page evidence').click()
     result=json.loads(Path(d.value.path()).read_text());check('receipt export',result['url']=='https://example.org/' and 'jpeg' not in result and 'summary' in result)
     page.get_by_role('button',name='End browser session').click();page.wait_for_function("calls.at(-1).path.endsWith('/end')");check('session ends and frame clears',not page.locator('.nb-live-frame').count())
+    a.fill('https://www.google.com/search?q=James+Webb+Space+Telescope');page.get_by_role('button',name='Go',exact=True).click()
+    page.locator('.nb-search-recovery').wait_for()
+    check('upstream 429 triggers recovery, not false success','HTTP 429' in page.locator('.nb-status').inner_text() and not page.locator('.nb-live-frame').count())
+    check('recovery preserves query',page.get_by_label('Alternative research query').input_value()=='James Webb Space Telescope')
+    check('no automatic query sent',page.evaluate('researchCalls.length')==0)
+    page.get_by_role('button',name='Search sources',exact=True).click()
+    page.get_by_text('Wikipedia encyclopedic sources only',exact=True).wait_for()
+    check('explicit alternative uses existing research module',page.evaluate('researchCalls.length')==2 and 'Controlled encyclopedia excerpt.' in page.locator('.nb-search-recovery').inner_text())
+    check('alternate result not Google', 'not Google results' in page.locator('.nb-search-recovery').inner_text())
+    page.get_by_role('button',name='Open source in Seren7').click();page.wait_for_function("document.querySelector('.nb-status').textContent.includes('HTTP 200')")
+    check('source opens internally and clears refusal',page.evaluate("calls.at(-1).d.url")=='https://en.wikipedia.org/wiki/James_Webb_Space_Telescope' and not page.locator('.nb-search-recovery').count())
     b.close();print('TOTAL',len(checks))

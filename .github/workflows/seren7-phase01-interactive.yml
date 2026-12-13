@@ -1,7 +1,7 @@
 name: Phase 01 — internal interactive browser
 on:
   push:
-    branches: [test/seren7-phase01-interactive, test/seren7-nb-cp0083-render-pilot, test/seren7-phase01-redirect-fix, test/seren7-phase01-boot-gate]
+    branches: [test/seren7-phase01-interactive, test/seren7-nb-cp0083-render-pilot, test/seren7-phase01-redirect-fix, test/seren7-phase01-boot-gate, test/seren7-phase01-search-recovery]
 permissions:
   contents: read
 jobs:
