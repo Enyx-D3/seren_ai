@@ -28,7 +28,7 @@ assert.doesNotMatch(JSON.stringify(backend.body), /fake-test-key/);
 const live = await researchWeb('What is science?', {
   fetchImpl: async url => {
     assert.match(url, /^\/api\/research\?q=/);
-    return jsonResponse({ results: [{ title: 'Evidence page', url: 'https://example.org/evidence',
+    return jsonResponse({ provider: 'Brave Search', results: [{ title: 'Evidence page', url: 'https://example.org/evidence',
       excerpt: 'A specific sourced statement returned from the live provider.' },
     { title: 'Blocked link', url: 'javascript:alert(1)', excerpt: 'Unsafe link' }] });
   },
