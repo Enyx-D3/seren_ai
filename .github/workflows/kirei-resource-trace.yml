@@ -1,0 +1,17 @@
+name: Kirei resource priority archaeology
+on:
+  push:
+    branches: [test/seren7-kirei-resource-trace]
+permissions:
+  contents: read
+jobs:
+  trace:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: pip install playwright==1.57.0 aiohttp==3.13.2
+      - run: playwright install --with-deps chromium
+      - run: PYTHONPATH=native-browser python tools/kirei_resource_trace.py
