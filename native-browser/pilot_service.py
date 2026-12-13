@@ -154,7 +154,7 @@ def make_app(key, origin, static_root, capture_fn=capture, *, startup_canary=Fal
     async def index(request):
         return web.FileResponse(Path(static_root)/'index.html')
     app.router.add_get('/',index)
-    install_search(app,origin,key=os.environ.get('BRAVE_SEARCH_API_KEY',''))
+    install_search(app,origin,key=os.environ.get('BRAVE_SEARCH_API_KEY',''),exa_key=os.environ.get('EXA_API_KEY',''))
     install_fetch(app,origin)
     install_interactive(app,origin)
     app.router.add_static('/',static_root,show_index=False,follow_symlinks=False)

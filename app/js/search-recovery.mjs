@@ -25,7 +25,7 @@ export function createSearchRecovery({ doc, research, open, read, redraw }) {
       if (generation !== epoch || controller.signal.aborted || !state) return;
       const results = (Array.isArray(response?.evidence) ? response.evidence : []).slice(0, 8).flatMap(item => {
         const url = safeUrl(item?.url);
-        if (!url || typeof item.title !== 'string' || typeof item.excerpt !== 'string' || !['Brave Search','Wikipedia'].includes(item.provider)) return [];
+        if (!url || typeof item.title !== 'string' || typeof item.excerpt !== 'string' || !['Exa Search','Brave Search','Wikipedia'].includes(item.provider)) return [];
         return [{ url, title: item.title.slice(0, 180), excerpt: item.excerpt.slice(0, 1100), provider: item.provider }];
       });
       state.results = response?.status === 'live_sources' ? results : [];

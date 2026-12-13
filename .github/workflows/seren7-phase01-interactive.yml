@@ -1,7 +1,7 @@
 name: Phase 01 — internal interactive browser
 on:
   push:
-    branches: [test/seren7-phase01-interactive, test/seren7-nb-cp0083-render-pilot, test/seren7-phase01-redirect-fix, test/seren7-phase01-boot-gate, test/seren7-phase01-search-recovery, test/seren7-phase01-three-engines]
+    branches: [test/seren7-phase01-interactive, test/seren7-nb-cp0083-render-pilot, test/seren7-phase01-redirect-fix, test/seren7-phase01-boot-gate, test/seren7-phase01-search-recovery, test/seren7-phase01-three-engines, test/seren7-phase01-exa]
 permissions:
   contents: read
 jobs:
@@ -18,6 +18,8 @@ jobs:
         run: docker run --rm -e PYTHONPATH=/srv -v "$PWD/native-browser/test_phase01.py:/tmp/test_phase01.py:ro" seren7-interactive python /tmp/test_phase01.py
       - name: Redirect policy tests
         run: docker run --rm -e PYTHONPATH=/srv -v "$PWD/native-browser/test_redirects.py:/tmp/test_redirects.py:ro" seren7-interactive python /tmp/test_redirects.py
+      - name: Exa provider component tests
+        run: docker run --rm -e PYTHONPATH=/srv -v "$PWD/native-browser/test_exa_provider.py:/tmp/test_exa_provider.py:ro" seren7-interactive python /tmp/test_exa_provider.py
       - name: Independent Search and Fetch contract tests
         run: docker run --rm -e PYTHONPATH=/srv -v "$PWD/native-browser/test_engine_routes.py:/tmp/test_engine_routes.py:ro" seren7-interactive python /tmp/test_engine_routes.py
       - name: Keyless embedded UI regression

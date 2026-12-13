@@ -690,7 +690,7 @@ async function boot() {
   await init(); await refreshModels(); renderThreads();
   if (DETERMINISTIC_V1) {
     $('setupTitle').textContent = 'Seren-7 V1 · deterministic';
-    $('setupDialog').querySelector('.dlg-note').textContent = 'No AI model is downloaded or loaded. Summary and report drafts use supplied text. Research retrieves live source excerpts from Brave Search when configured or Wikipedia as a limited fallback.';
+    $('setupDialog').querySelector('.dlg-note').textContent = 'No AI model is downloaded or loaded. Summary and report drafts use supplied text. Research retrieves live source excerpts from Exa Search (or the legacy Brave adapter) when configured, or Wikipedia as a limited fallback.';
     $('computePref').closest('label').hidden = true;
     $('importBtn').hidden = $('removeModelsBtn').hidden = $('importLocalBtn').hidden = true;
     $('thinkBtn').lastChild.textContent = 'More detail';

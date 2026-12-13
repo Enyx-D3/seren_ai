@@ -44,5 +44,19 @@ async def main():
         r=await c.get('/api/research?q=source');d=await r.json();check('separate configured search contract',r.status==200 and d['provider']=='Brave Search' and len(d['results'])==1 and searched==['source'])
         check('key not exposed','test-only-key' not in str(d))
         r=await c.get('/api/research?q=again');check('search rate limit',r.status==429 and searched==['source'])
+    exacalls=[]
+    async def exa(q,key):exacalls.append((q,key));return normalize(items)
+    app=web.Application();install_search(app,ORIGIN,key='legacy-key',provider=provider,exa_key='exa-fixture',exa_provider=exa,exa_limit=1)
+    async with TestClient(TestServer(app)) as c:
+        r=await c.get('/api/research?q=exa');d=await r.json();check('Exa is primary, correct attribution',r.status==200 and d['provider']=='Exa Search' and d['cached'] is False and exacalls==[('exa','exa-fixture')])
+        check('Exa secret never in response','exa-fixture' not in str(d))
+        r=await c.get('/api/research?q=exa');d=await r.json();check('bounded cache avoids duplicate Exa call',r.status==200 and d['cached'] is True and len(exacalls)==1)
+        r=await c.get('/api/research?q=other');check('pilot cap denies new provider call',r.status==429 and (await r.json())['error']=='exa_pilot_limit' and len(exacalls)==1)
+    errors=[]
+    async def exa_denied(q,key):errors.append(q);raise ValueError('exa_http_402')
+    app=web.Application();install_search(app,ORIGIN,key='legacy-key',provider=provider,exa_key='exa-fixture',exa_provider=exa_denied)
+    async with TestClient(TestServer(app)) as c:
+        r=await c.get('/api/research?q=denied');check('Exa failure does not fall through to paid legacy adapter',r.status==502 and searched==['source'] and errors==['denied'])
+        r=await c.get('/api/research?q=again');check('billing refusal blocks further requests',r.status==429 and errors==['denied'])
     print('ENGINE_TOTAL',len(checks))
 asyncio.run(main())

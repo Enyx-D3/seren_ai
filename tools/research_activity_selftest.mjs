@@ -11,7 +11,7 @@ let passed=0;
 async function test(name,fn){await fn();passed++;console.log('PASS',name);}
 await test('General search normalization, deduplication, invalid rows and credentials',async()=>{
   const events=[];
-  const r=await researchWeb('Evidence?',{onActivity:e=>events.push(e),fetchImpl:async()=>json({results:[null,item(),item(),{...item(2),url:'https://user:secret@example.org/'},{...item(3),url:'javascript:alert(1)'},...Array.from({length:15},(_,i)=>item(i+4))]})});
+  const r=await researchWeb('Evidence?',{onActivity:e=>events.push(e),fetchImpl:async()=>json({provider:'Brave Search',results:[null,item(),item(),{...item(2),url:'https://user:secret@example.org/'},{...item(3),url:'javascript:alert(1)'},...Array.from({length:15},(_,i)=>item(i+4))]})});
   assert.equal(r.status,'live_sources');assert.equal(r.sourceCount,8);assert.equal(new Set(r.evidence.map(s=>s.url)).size,8);assert.doesNotMatch(r.text,/secret|javascript:/);
   assert.deepEqual(events,[{stage:'general_request'},{stage:'general_response',count:8},{stage:'evidence_ready',count:8}]);
 });
@@ -23,7 +23,7 @@ await test('Provider fallback uses actual events',async()=>{
 });
 await test('Empty results and malformed provider rows do not invent answers',async()=>{
   const events=[];let calls=0;
-  const r=await researchWeb('Evidence?',{onActivity:e=>events.push(e),fetchImpl:async()=>++calls===1?json({results:[null]}):json({query:{pages:{a:null}}})});
+  const r=await researchWeb('Evidence?',{onActivity:e=>events.push(e),fetchImpl:async()=>++calls===1?json({provider:'Brave Search',results:[null]}):json({query:{pages:{a:null}}})});
   assert.equal(r.status,'no_results');assert.equal(r.sourceCount,0);assert.deepEqual(r.evidence,[]);assert.equal(events.at(-1).count,0);
 });
 await test('Offline honest result',async()=>{
@@ -48,10 +48,18 @@ await test('Abort during response decoding cannot publish evidence',async()=>{
   await assert.rejects(researchWeb('Evidence?',{signal:c.signal,fetchImpl:async()=>{calls++;return {ok:true,json:async()=>{c.abort();return {results:[item()]}}}}}),/Stopped/);assert.equal(calls,1);
 });
 await test('Activity observer failure cannot change research result',async()=>{
-  const r=await researchWeb('Evidence?',{onActivity:()=>{throw Error('view error')},fetchImpl:async()=>json({results:[item()]})});assert.equal(r.sourceCount,1);
+  const r=await researchWeb('Evidence?',{onActivity:()=>{throw Error('view error')},fetchImpl:async()=>json({provider:'Brave Search',results:[item()]})});assert.equal(r.sourceCount,1);
 });
 await test('Activity rendering uses allowlisted labels and validated metrics',()=>{
   assert.deepEqual(researchActivity({meta:{research_activity:[null,{stage:'fake'},{stage:'general_request',elapsedMs:7},{stage:'evidence_ready',count:2,elapsedMs:12},{stage:'wiki_response',count:-1,elapsedMs:NaN}]}}),[{label:'Requesting general search',count:null,elapsedMs:7},{label:'Source filtering complete',count:2,elapsedMs:12},{label:'Wikipedia returned usable excerpts',count:null,elapsedMs:null}]);
+});
+await test('Exa attribution and cache disclosure survive normalization',async()=>{
+  const r=await researchWeb('Evidence?',{fetchImpl:async()=>json({provider:'Exa Search',cached:true,results:[item()]})});
+  assert.equal(r.evidence[0].provider,'Exa Search');assert.match(r.via,/Exa Search/);assert.match(r.text,/cached search results/);
+});
+await test('Unknown provider is never misattributed',async()=>{
+  let calls=0;const r=await researchWeb('Evidence?',{fetchImpl:async()=>++calls===1?json({provider:'Unknown',results:[item()]}):json(wiki)});
+  assert.equal(r.evidence[0].provider,'Wikipedia');
 });
 await test('Server provider and request handler retain honest configuration gates',async()=>{
   assert.equal((await searchBrave('Evidence?',{key:''})).status,503);assert.equal((await GET(new Request('https://example.org/api/research?q='))).status,400);

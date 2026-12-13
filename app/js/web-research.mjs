@@ -1,5 +1,5 @@
 /* Deterministic web research. Evidence is a search-provider excerpt, never an
- * invented answer. Brave runs behind our own server; public Wikipedia is a
+ * invented answer. Exa or the legacy Brave adapter runs behind our own server; public Wikipedia is a
  * limited, key-free fallback for static deployments and local development.
  */
 
@@ -61,9 +61,11 @@ export async function researchWeb(question, { fetchImpl = fetch, baseUrl = '/api
     api.searchParams.set('q', query);
     const json = await fetchJson(fetchImpl, baseUrl.startsWith('/') ? api.pathname + api.search : api.href, 10000, signal);
     check();
-    results = normalizeResults(json?.results, 'Brave Search');
+    const providerName = json?.provider;
+    if (!['Exa Search','Brave Search'].includes(providerName)) throw new Error('Unknown search provider');
+    results = normalizeResults(json?.results, providerName);
     emit('general_response', results.length);
-    if (results.length) provider = 'Brave Search';
+    if (results.length) { provider = providerName; if(json.cached === true) warning = 'Reused recently cached search results; open original sources to confirm freshness.'; }
   } catch {
     check();
     emit('general_unavailable');
@@ -98,7 +100,7 @@ export async function researchWeb(question, { fetchImpl = fetch, baseUrl = '/api
       return {
         status: 'unavailable', via: 'Search unavailable', sourceCount: 0, evidence: [],
         text: '## Smart Research — search unavailable\n\nCould not retrieve live sources. ' +
-          'Check your connection or configure `BRAVE_SEARCH_API_KEY` on the server. ' +
+          'Check your connection or configure `EXA_API_KEY` on the server. ' +
           'No factual answer is claimed and no source has been verified.',
       };
     }
