@@ -1,7 +1,7 @@
 name: Phase 01 — internal interactive browser
 on:
   push:
-    branches: [test/seren7-phase01-interactive, test/seren7-nb-cp0083-render-pilot, test/seren7-phase01-redirect-fix, test/seren7-phase01-boot-gate, test/seren7-phase01-search-recovery, test/seren7-phase01-three-engines, test/seren7-phase01-exa]
+    branches: [test/seren7-phase01-interactive, test/seren7-nb-cp0083-render-pilot, test/seren7-phase01-redirect-fix, test/seren7-phase01-boot-gate, test/seren7-phase01-search-recovery, test/seren7-phase01-three-engines, test/seren7-phase01-exa, test/seren7-phase01-complex-render]
 permissions:
   contents: read
 jobs:
@@ -29,6 +29,8 @@ jobs:
           curl -fsSL --max-time 30 https://raw.githubusercontent.com/microsoft/playwright/v1.57.0/utils/docker/seccomp_profile.json -o /tmp/playwright-seccomp.json
           test "$(git hash-object /tmp/playwright-seccomp.json)" = fddc05fb520affb145404e6f6f647ca96af8087d
           docker run --rm --security-opt seccomp=/tmp/playwright-seccomp.json -e PYTHONPATH=/srv -e SEREN_TEST_SANDBOX=1 -v "$PWD/native-browser/test_interactive.py:/tmp/test_interactive.py:ro" seren7-interactive python /tmp/test_interactive.py
+      - name: Heavy document and deferred-resource regression
+        run: docker run --rm --security-opt seccomp=/tmp/playwright-seccomp.json -e PYTHONPATH=/srv -v "$PWD/native-browser/test_complex_render.py:/tmp/test_complex_render.py:ro" seren7-interactive python /tmp/test_complex_render.py
       - name: Existing live document retrieval regression
         run: |
           mkdir -p live-receipts

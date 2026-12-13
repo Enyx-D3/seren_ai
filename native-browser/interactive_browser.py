@@ -6,7 +6,7 @@ import time
 from urllib.parse import urlsplit, urljoin
 import aiohttp
 from aiohttp import web
-from playwright.async_api import async_playwright, Error as BrowserError
+from playwright.async_api import async_playwright, Error as BrowserError, TimeoutError as BrowserTimeout
 from public_document import public_url, resolve_public, PinnedResolver
 
 COOKIE = '__Host-seren-browser'
@@ -15,6 +15,8 @@ IDLE = 180
 LIFE = 600
 REDIRECTS = frozenset((301,302,303,307,308))
 MAX_DOCUMENT_REDIRECTS = 4
+DOM_WAIT_MS = 5500
+FRAME_TIMEOUT = 4
 RESOURCE_TYPES = frozenset(('document','stylesheet','script','image','font','xhr','fetch'))
 
 async def guarded_get(url, kind):
@@ -76,7 +78,8 @@ def safe_error(exc):
                     'redirect_unsupported','html_only','unsupported_encoding','response_limit','traffic_budget',
                     'session_budget_exhausted','navigation_budget','nonpublic_dns_answer','public_https_hostname_required',
                     'invalid_address','ip_literals_denied','dns_answer_limit','empty_dns_answer','tab_unavailable',
-                    'public_text_input_only','frame_size','request_denied','frame_denied','unmanaged_page','cross_site_active_content'}:
+                    'public_text_input_only','frame_size','request_denied','frame_denied','unmanaged_page','cross_site_active_content',
+                    'browser_commit_timeout','browser_dom_timeout','browser_text_timeout','browser_capture_timeout','browser_render_failed'}:
             return code
         if code.startswith('upstream_http_') and code[14:].isdigit() and 100<=int(code[14:])<=599:return code
     if isinstance(exc,aiohttp.ClientConnectorCertificateError):return 'upstream_tls_failure'
@@ -91,6 +94,7 @@ class Session:
         self.browser=self.context=self.pw=None; self.lock=asyncio.Lock(); self.opening=False
         self.active=False; self.deadline=0; self.op_requests=0; self.op_bytes=0
         self.preloaded={}; self.redirect_target={}; self.document_error={}
+        self.stage='idle'; self.op_epoch=0; self.blocked_resources=0; self.partial={}; self.op_started=0.
     async def start(self):
         self.pw=await async_playwright().start()
         try:
@@ -108,12 +112,16 @@ class Session:
         if not self.active or time.monotonic()>self.deadline:raise ValueError('request_denied')
         if self.requests>=120 or self.op_requests>=30 or self.bytes>=16_000_000 or self.op_bytes>=4_000_000:raise ValueError('traffic_budget')
         self.requests+=1;self.op_requests+=1
-        status,headers,body=await self.fetcher(url,kind)
+        epoch=self.op_epoch
+        remaining=self.deadline-time.monotonic()
+        if remaining<=0:raise ValueError('request_denied')
+        status,headers,body=await asyncio.wait_for(self.fetcher(url,kind),remaining)
+        if not self.active or epoch!=self.op_epoch or time.monotonic()>self.deadline:raise ValueError('request_denied')
         if self.bytes+len(body)>16_000_000 or self.op_bytes+len(body)>4_000_000:raise ValueError('traffic_budget')
         self.bytes+=len(body);self.op_bytes+=len(body)
         return status,headers,body
     async def route(self,route):
-        r=route.request;page=None;main=False
+        r=route.request;page=None;main=False;epoch=self.op_epoch
         try:
             if not self.active or time.monotonic()>self.deadline or r.method!='GET' or r.resource_type not in RESOURCE_TYPES:
                 raise ValueError('request_denied')
@@ -140,28 +148,64 @@ class Session:
                     raise ValueError('cross_site_active_content')
                 status,headers,body=await self.budget_fetch(url,r.resource_type)
                 if status in REDIRECTS:raise ValueError('redirect_unsupported')
+            if not self.active or epoch!=self.op_epoch:raise ValueError('request_denied')
             await route.fulfill(status=status,headers=headers,body=body)
         except Exception as exc:
-            if main and page is not None:self.document_error[page]=safe_error(exc)
+            if epoch==self.op_epoch and self.active:
+                if main and page is not None:self.document_error[page]=safe_error(exc)
+                else:self.blocked_resources+=1
             try:await route.abort()
             except Exception:pass
     async def settle_navigation(self,page):
+        self.stage='dom_ready'
         # Link/back/reload may initiate a redirect while Chromium processes an input.
         # Re-enter through a fresh guarded navigation to the validated final origin.
         for _ in range(MAX_DOCUMENT_REDIRECTS+1):
             await page.wait_for_timeout(180)
             target=self.redirect_target.pop(page,None)
             if target:
-                try:await page.goto(target,wait_until='domcontentloaded',timeout=12000)
+                try:
+                    self.stage='commit'
+                    await page.goto(target,wait_until='commit',timeout=12000)
+                    self.stage='dom_ready'
                 except BrowserError:
                     if page in self.document_error:raise ValueError(self.document_error.pop(page)) from None
                     if page not in self.redirect_target:raise
                 continue
             if page in self.document_error:raise ValueError(self.document_error.pop(page))
-            await page.wait_for_load_state('domcontentloaded',timeout=4000)
+            try:
+                await page.wait_for_load_state('domcontentloaded',timeout=DOM_WAIT_MS)
+                self.partial[page]=False
+            except BrowserTimeout:
+                # A deferred script or stylesheet must not make an already
+                # committed, readable document unusable. Mark it explicitly.
+                if page in self.redirect_target or page in self.document_error:continue
+                if self.status.get(page)!=200:raise ValueError('browser_dom_timeout')
+                try:await page.locator('body').wait_for(state='attached',timeout=1000)
+                except BrowserTimeout:raise ValueError('browser_dom_timeout') from None
+                self.partial[page]=True
             if page in self.redirect_target or page in self.document_error:continue
             return
         raise ValueError('redirect_limit')
+    async def viewport(self,page):
+        # Chromium's own compositor capture avoids Playwright waiting for
+        # document.fonts.ready. This is the live viewport, not an HTML surrogate.
+        self.stage='capture'
+        cdp=None
+        try:
+            cdp=await asyncio.wait_for(self.context.new_cdp_session(page),1.5)
+            data=await asyncio.wait_for(cdp.send('Page.captureScreenshot',{
+                'format':'jpeg','quality':65,'fromSurface':True,'captureBeyondViewport':False}),FRAME_TIMEOUT)
+            image=base64.b64decode(data['data'],validate=True)
+        except (asyncio.TimeoutError,BrowserTimeout):
+            raise ValueError('browser_capture_timeout') from None
+        finally:
+            if cdp:
+                try:await asyncio.wait_for(cdp.detach(),0.5)
+                except Exception:pass
+        if len(image)>1_000_000 or not image.startswith(b'\xff\xd8\xff'):raise ValueError('frame_size')
+        return image
+
     async def close(self):
         if self.browser:
             try:await self.browser.close()
@@ -175,10 +219,11 @@ class Session:
     async def execute(self,cmd):
         if self.actions>=90 or self.requests>=120:raise ValueError('session_budget_exhausted')
         self.actions+=1;self.last=time.monotonic();self.active=True;self.deadline=self.last+15;self.op_requests=self.op_bytes=0
+        self.op_epoch+=1;self.blocked_resources=0;self.op_started=self.last;self.stage='command'
         try:
             tab=cmd['tab'];op=cmd['op'];page=self.pages.get(tab)
             if op=='close':
-                if page:await page.close();self.pages.pop(tab,None);self.top.pop(page,None);self.status.pop(page,None);self.preloaded.pop(page,None);self.redirect_target.pop(page,None);self.document_error.pop(page,None)
+                if page:await page.close();self.pages.pop(tab,None);self.top.pop(page,None);self.status.pop(page,None);self.preloaded.pop(page,None);self.redirect_target.pop(page,None);self.document_error.pop(page,None);self.partial.pop(page,None)
                 return {'state':'closed','tab':tab}
             if not page:
                 if op!='navigate' or len(self.pages)>=MAX_TABS:raise ValueError('tab_unavailable')
@@ -191,12 +236,17 @@ class Session:
                 self.navs+=1
                 try:
                     if op=='navigate':
+                        self.stage='document_fetch'
                         staged=await document_chain(cmd['url'],self.budget_fetch)
                         self.preloaded[page]=staged
-                        await page.goto(staged[0],wait_until='domcontentloaded',timeout=12000)
-                    elif op=='back':await page.go_back(wait_until='domcontentloaded',timeout=12000)
-                    elif op=='forward':await page.go_forward(wait_until='domcontentloaded',timeout=12000)
-                    else:await page.reload(wait_until='domcontentloaded',timeout=12000)
+                        self.stage='commit'
+                        await page.goto(staged[0],wait_until='commit',timeout=12000)
+                    elif op=='back':
+                        self.stage='commit';await page.go_back(wait_until='commit',timeout=12000)
+                    elif op=='forward':
+                        self.stage='commit';await page.go_forward(wait_until='commit',timeout=12000)
+                    else:
+                        self.stage='commit';await page.reload(wait_until='commit',timeout=12000)
                 except BrowserError:
                     if page in self.document_error:raise ValueError(self.document_error.pop(page)) from None
                     if page not in self.redirect_target:raise
@@ -208,11 +258,25 @@ class Session:
                 if not allowed:raise ValueError('public_text_input_only')
                 await page.keyboard.insert_text(cmd['text'])
             await self.settle_navigation(page)
+            self.stage='text'
             url=public_url(page.url)
-            text=(await page.locator('body').inner_text(timeout=2500))[:100000]
-            image=await page.screenshot(type='jpeg',quality=65,timeout=4000)
-            if len(image)>1_000_000:raise ValueError('frame_size')
-            return {'state':'loaded','tab':tab,'url':url,'title':(await page.title())[:500],'text':text,'jpeg':base64.b64encode(image).decode('ascii'),'width':960,'height':640,'httpStatus':self.status.get(page),'scope':'Interactive public browser; GET only, no sign-in, downloads, uploads or cross-site scripts.'}
+            text=(await asyncio.wait_for(page.locator('body').inner_text(timeout=2500),3))[:100000]
+            if self.partial.get(page) and not text.strip():raise ValueError('browser_dom_timeout')
+            title=(await asyncio.wait_for(page.title(),1.5))[:500]
+            image=await self.viewport(page)
+            # Never return evidence from one URL with a frame from a subsequent navigation.
+            if page in self.document_error:raise ValueError(self.document_error.pop(page))
+            if page in self.redirect_target or public_url(page.url)!=url:raise ValueError('browser_render_failed')
+            readiness={'domReady':not self.partial.get(page,False),'blockedResources':self.blocked_resources,
+                       'resourceRequests':self.op_requests,'capture':'chromium_viewport',
+                       'elapsedMs':round((time.monotonic()-self.op_started)*1000)}
+            print('interactive_render '+str(readiness),flush=True)
+            return {'state':'loaded','tab':tab,'url':url,'title':title,'text':text,'jpeg':base64.b64encode(image).decode('ascii'),'width':960,'height':640,'httpStatus':self.status.get(page),'rendering':readiness,'scope':'Interactive public browser; GET only, no sign-in, downloads, uploads or cross-site scripts.'}
+        except (BrowserTimeout,asyncio.TimeoutError):
+            code={'commit':'browser_commit_timeout','dom_ready':'browser_dom_timeout','text':'browser_text_timeout','capture':'browser_capture_timeout'}.get(self.stage,'navigation_timeout')
+            raise ValueError(code) from None
+        except BrowserError:
+            raise ValueError('browser_render_failed') from None
         finally:self.active=False
 
 
@@ -277,7 +341,7 @@ def install_interactive(app,origin,*,fetcher=guarded_get,launcher=None):
             except (Exception,asyncio.CancelledError) as exc:
                 if isinstance(exc,asyncio.CancelledError):await dispose();raise
                 code=safe_error(exc)
-                print('interactive_error '+code,flush=True)
+                print('interactive_error '+code+' stage='+session.stage+' requests='+str(session.op_requests)+' blocked='+str(session.blocked_resources),flush=True)
                 response=reply({'error':code},502)
             if session:
                 response.set_cookie(COOKIE,token,secure=True,httponly=True,samesite='Strict',path='/',max_age=LIFE)
