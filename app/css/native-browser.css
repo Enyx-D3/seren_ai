@@ -25,3 +25,5 @@
 
 /* Real browser viewport, scaled with the workspace. Pointer coordinates map to 960×640. */
 .nb-live-frame{display:block;width:100%;height:auto;aspect-ratio:3/2;object-fit:contain;background:white;border:1px solid #CBD5E1;border-radius:7px;cursor:default;outline-offset:3px;touch-action:manipulation;user-select:none}.nb-page .nb-toolbar{margin-block:8px}.nb-page .nb-toolbar input{color:#182433;background:#fff;border-color:#B7C8D9}.nb-page .nb-modes{flex-wrap:wrap}.nb-page .nb-live-frame:focus-visible{outline:2px solid #0891B2}
+
+.nb-read-text{white-space:pre-wrap;overflow-wrap:anywhere;font:inherit;line-height:1.65;max-width:100%;color:#182433}.nb-search-recovery article{border-bottom:1px solid #D4DEE8;padding:8px 0 14px}.nb-search-recovery article .nb-btn{margin:3px 5px 3px 0}
