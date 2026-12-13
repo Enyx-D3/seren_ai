@@ -850,7 +850,12 @@ async function boot() {
   };
   $('railSettings').onclick = () => $('settingsBtnTop').click();
   $('railSources').onclick = () => workspace.openView('sources');
-  $('railWeb').onclick = () => workspace.openView('browser');
+  // Publish browser readiness only after its handler and asynchronous boot prerequisites exist.
+  const browserButton = $('railWeb');
+  browserButton.onclick = () => workspace.openView('browser');
+  browserButton.title = 'Native Browser';
+  browserButton.removeAttribute('aria-busy');
+  browserButton.disabled = false;
   $('railOutput').onclick = () => workspace.openView('output');
   document.addEventListener('keydown', e => { if(e.key==='Escape' && $('app').classList.contains('nav-open')) { closeDrawer(); if(matchMedia('(min-width:900px)').matches) $('railHistory').focus(); else $('openNavBtn').focus(); } });
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') void exactSpiral.flush().catch(() => {}); });
@@ -866,4 +871,10 @@ function applyTheme() {
   state.orb?.setLight(state.theme === 'light' || state.theme === 'system' && matchMedia('(prefers-color-scheme: light)').matches);
 }
 
-boot().catch(e => { console.error(e); status('Seren could not start: ' + e.message, true); });
+boot().catch(e => {
+  const browserButton = $('railWeb');
+  browserButton.disabled = true;
+  browserButton.removeAttribute('aria-busy');
+  browserButton.title = 'Seren could not initialize. Reload to retry.';
+  console.error(e); status('Seren could not start: ' + e.message, true);
+});
