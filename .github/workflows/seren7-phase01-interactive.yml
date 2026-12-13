@@ -1,7 +1,7 @@
 name: Phase 01 — internal interactive browser
 on:
   push:
-    branches: [test/seren7-phase01-interactive, test/seren7-nb-cp0083-render-pilot, test/seren7-phase01-redirect-fix, test/seren7-phase01-boot-gate, test/seren7-phase01-search-recovery, test/seren7-phase01-three-engines, test/seren7-phase01-exa, test/seren7-phase01-complex-render]
+    branches: [test/seren7-phase01-interactive, test/seren7-nb-cp0083-render-pilot, test/seren7-phase01-redirect-fix, test/seren7-phase01-boot-gate, test/seren7-phase01-search-recovery, test/seren7-phase01-three-engines, test/seren7-phase01-exa, test/seren7-phase01-complex-render, test/seren7-phase01-resource-priority]
 permissions:
   contents: read
 jobs:
@@ -31,6 +31,18 @@ jobs:
           docker run --rm --security-opt seccomp=/tmp/playwright-seccomp.json -e PYTHONPATH=/srv -e SEREN_TEST_SANDBOX=1 -v "$PWD/native-browser/test_interactive.py:/tmp/test_interactive.py:ro" seren7-interactive python /tmp/test_interactive.py
       - name: Heavy document and deferred-resource regression
         run: docker run --rm --security-opt seccomp=/tmp/playwright-seccomp.json -e PYTHONPATH=/srv -v "$PWD/native-browser/test_complex_render.py:/tmp/test_complex_render.py:ro" seren7-interactive python /tmp/test_complex_render.py
+      - name: Actual Kirei candidate compatibility
+        if: github.ref == 'refs/heads/test/seren7-phase01-resource-priority'
+        run: |
+          mkdir -p priority-receipts
+          chmod 777 priority-receipts
+          docker run --rm --security-opt seccomp=/tmp/playwright-seccomp.json -e PYTHONPATH=/srv -v "$PWD/native-browser/test_kirei_candidate.py:/tmp/test_kirei_candidate.py:ro" -v "$PWD/priority-receipts:/srv/priority-receipts" seren7-interactive python /tmp/test_kirei_candidate.py
+      - uses: actions/upload-artifact@v4
+        if: always() && github.ref == 'refs/heads/test/seren7-phase01-resource-priority'
+        with:
+          name: kirei-priority-receipts
+          path: priority-receipts/
+          if-no-files-found: warn
       - name: Existing live document retrieval regression
         run: |
           mkdir -p live-receipts

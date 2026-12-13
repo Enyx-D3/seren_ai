@@ -3,6 +3,7 @@ import asyncio
 import base64
 import secrets
 import time
+from collections import Counter
 from urllib.parse import urlsplit, urljoin
 import aiohttp
 from aiohttp import web
@@ -17,6 +18,16 @@ REDIRECTS = frozenset((301,302,303,307,308))
 MAX_DOCUMENT_REDIRECTS = 4
 DOM_WAIT_MS = 5500
 FRAME_TIMEOUT = 4
+MAX_OP_REQUESTS = 80
+MAX_SESSION_REQUESTS = 240
+MAX_OP_BYTES = 12_000_000
+MAX_SESSION_BYTES = 32_000_000
+MAX_PASSIVE_REQUESTS = 18
+PASSIVE_TYPES = frozenset(('image','font','xhr','fetch'))
+
+
+def resource_limit(kind):
+    return 2_000_000 if kind=='document' else 1_000_000 if kind in ('script','stylesheet') else 500_000
 RESOURCE_TYPES = frozenset(('document','stylesheet','script','image','font','xhr','fetch'))
 
 async def guarded_get(url, kind):
@@ -43,7 +54,7 @@ async def guarded_get(url, kind):
                 raise ValueError('stylesheet_type')
             if kind=='script' and mime not in ('application/javascript','text/javascript','application/x-javascript','application/ecmascript','text/ecmascript'):
                 raise ValueError('script_type')
-            limit=2_000_000 if kind=='document' else 500_000
+            limit=resource_limit(kind)
             if r.content_length is not None and r.content_length>limit:raise ValueError('response_limit')
             body=bytearray()
             async for chunk in r.content.iter_chunked(32768):
@@ -79,7 +90,7 @@ def safe_error(exc):
                     'session_budget_exhausted','navigation_budget','nonpublic_dns_answer','public_https_hostname_required',
                     'invalid_address','ip_literals_denied','dns_answer_limit','empty_dns_answer','tab_unavailable',
                     'public_text_input_only','frame_size','request_denied','frame_denied','unmanaged_page','cross_site_active_content',
-                    'browser_commit_timeout','browser_dom_timeout','browser_text_timeout','browser_capture_timeout','browser_render_failed'}:
+                    'browser_commit_timeout','browser_dom_timeout','browser_text_timeout','browser_capture_timeout','browser_render_failed','passive_resource_budget'}:
             return code
         if code.startswith('upstream_http_') and code[14:].isdigit() and 100<=int(code[14:])<=599:return code
     if isinstance(exc,aiohttp.ClientConnectorCertificateError):return 'upstream_tls_failure'
@@ -95,6 +106,8 @@ class Session:
         self.active=False; self.deadline=0; self.op_requests=0; self.op_bytes=0
         self.preloaded={}; self.redirect_target={}; self.document_error={}
         self.stage='idle'; self.op_epoch=0; self.blocked_resources=0; self.partial={}; self.op_started=0.
+        self.critical_lane=asyncio.Semaphore(6);self.passive_lane=asyncio.Semaphore(2)
+        self.reserved_bytes=0;self.pending_fetches=set();self.op_reserved=0;self.op_passive=0;self.block_reasons=Counter()
     async def start(self):
         self.pw=await async_playwright().start()
         try:
@@ -110,16 +123,39 @@ class Session:
         if not self.opening and page not in self.pages.values():await page.close()
     async def budget_fetch(self,url,kind):
         if not self.active or time.monotonic()>self.deadline:raise ValueError('request_denied')
-        if self.requests>=120 or self.op_requests>=30 or self.bytes>=16_000_000 or self.op_bytes>=4_000_000:raise ValueError('traffic_budget')
-        self.requests+=1;self.op_requests+=1
         epoch=self.op_epoch
+        passive=kind in PASSIVE_TYPES
+        # Reserve admission before awaiting; optional requests cannot consume
+        # all the slots needed by parser-blocking scripts/stylesheets.
+        if self.requests>=MAX_SESSION_REQUESTS or self.op_requests>=MAX_OP_REQUESTS:raise ValueError('traffic_budget')
+        if passive and self.op_passive>=MAX_PASSIVE_REQUESTS:raise ValueError('passive_resource_budget')
+        self.requests+=1;self.op_requests+=1
+        if passive:self.op_passive+=1
+        lane=self.passive_lane if passive else self.critical_lane
         remaining=self.deadline-time.monotonic()
         if remaining<=0:raise ValueError('request_denied')
-        status,headers,body=await asyncio.wait_for(self.fetcher(url,kind),remaining)
-        if not self.active or epoch!=self.op_epoch or time.monotonic()>self.deadline:raise ValueError('request_denied')
-        if self.bytes+len(body)>16_000_000 or self.op_bytes+len(body)>4_000_000:raise ValueError('traffic_budget')
-        self.bytes+=len(body);self.op_bytes+=len(body)
-        return status,headers,body
+        await asyncio.wait_for(lane.acquire(),remaining)
+        reserve=resource_limit(kind);reserved=False;charged=0;task=None
+        try:
+            if not self.active or epoch!=self.op_epoch or time.monotonic()>self.deadline:raise ValueError('request_denied')
+            if self.bytes+self.reserved_bytes+reserve>MAX_SESSION_BYTES or self.op_bytes+self.op_reserved+reserve>MAX_OP_BYTES:raise ValueError('traffic_budget')
+            self.reserved_bytes+=reserve;self.op_reserved+=reserve;reserved=True
+            remaining=self.deadline-time.monotonic()
+            # Failed/aborted transfers conservatively consume their maximum
+            # possible body allowance; successful transfers charge actual bytes.
+            charged=reserve
+            task=asyncio.create_task(self.fetcher(url,kind));self.pending_fetches.add(task)
+            status,headers,body=await asyncio.wait_for(task,remaining)
+            if len(body)>reserve:raise ValueError('response_limit')
+            charged=len(body)
+            if not self.active or epoch!=self.op_epoch or time.monotonic()>self.deadline:raise ValueError('request_denied')
+            return status,headers,body
+        finally:
+            if task:self.pending_fetches.discard(task)
+            if reserved:
+                self.reserved_bytes-=reserve;self.bytes+=charged
+                if epoch==self.op_epoch:self.op_reserved-=reserve;self.op_bytes+=charged
+            lane.release()
     async def route(self,route):
         r=route.request;page=None;main=False;epoch=self.op_epoch
         try:
@@ -153,7 +189,8 @@ class Session:
         except Exception as exc:
             if epoch==self.op_epoch and self.active:
                 if main and page is not None:self.document_error[page]=safe_error(exc)
-                else:self.blocked_resources+=1
+                else:
+                    self.blocked_resources+=1;self.block_reasons[safe_error(exc)]+=1
             try:await route.abort()
             except Exception:pass
     async def settle_navigation(self,page):
@@ -217,9 +254,10 @@ class Session:
     def expired(self):
         now=time.monotonic();return now-self.last>IDLE or now-self.born>LIFE
     async def execute(self,cmd):
-        if self.actions>=90 or self.requests>=120:raise ValueError('session_budget_exhausted')
+        if self.actions>=90 or self.requests>=MAX_SESSION_REQUESTS:raise ValueError('session_budget_exhausted')
         self.actions+=1;self.last=time.monotonic();self.active=True;self.deadline=self.last+15;self.op_requests=self.op_bytes=0
         self.op_epoch+=1;self.blocked_resources=0;self.op_started=self.last;self.stage='command'
+        self.op_reserved=0;self.op_passive=0;self.block_reasons.clear()
         try:
             tab=cmd['tab'];op=cmd['op'];page=self.pages.get(tab)
             if op=='close':
@@ -268,7 +306,7 @@ class Session:
             if page in self.document_error:raise ValueError(self.document_error.pop(page))
             if page in self.redirect_target or public_url(page.url)!=url:raise ValueError('browser_render_failed')
             readiness={'domReady':not self.partial.get(page,False),'blockedResources':self.blocked_resources,
-                       'resourceRequests':self.op_requests,'capture':'chromium_viewport',
+                       'resourceRequests':self.op_requests,'capture':'chromium_viewport','blockReasons':dict(self.block_reasons),
                        'elapsedMs':round((time.monotonic()-self.op_started)*1000)}
             print('interactive_render '+str(readiness),flush=True)
             return {'state':'loaded','tab':tab,'url':url,'title':title,'text':text,'jpeg':base64.b64encode(image).decode('ascii'),'width':960,'height':640,'httpStatus':self.status.get(page),'rendering':readiness,'scope':'Interactive public browser; GET only, no sign-in, downloads, uploads or cross-site scripts.'}
@@ -277,7 +315,11 @@ class Session:
             raise ValueError(code) from None
         except BrowserError:
             raise ValueError('browser_render_failed') from None
-        finally:self.active=False
+        finally:
+            self.active=False
+            pending=list(self.pending_fetches)
+            for task in pending:task.cancel()
+            if pending:await asyncio.gather(*pending,return_exceptions=True)
 
 
 def command(data):
@@ -341,7 +383,7 @@ def install_interactive(app,origin,*,fetcher=guarded_get,launcher=None):
             except (Exception,asyncio.CancelledError) as exc:
                 if isinstance(exc,asyncio.CancelledError):await dispose();raise
                 code=safe_error(exc)
-                print('interactive_error '+code+' stage='+session.stage+' requests='+str(session.op_requests)+' blocked='+str(session.blocked_resources),flush=True)
+                print('interactive_error '+code+' stage='+session.stage+' requests='+str(session.op_requests)+' blocked='+str(session.blocked_resources)+' reasons='+str(dict(session.block_reasons)),flush=True)
                 response=reply({'error':code},502)
             if session:
                 response.set_cookie(COOKIE,token,secure=True,httponly=True,samesite='Strict',path='/',max_age=LIFE)
